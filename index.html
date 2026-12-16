@@ -9,8 +9,9 @@
   <title>每日點名助手</title>
   <link rel="apple-touch-icon" href="./icon.png">
   <link rel="icon" href="./icon.png">
-  <link rel="stylesheet" href="./style.css">
-  <script defer src="./app.js"></script>
+  <link rel="stylesheet" href="./style.css?v=1.1.0">
+  <script defer src="./schedules.js?v=1.1.0"></script>
+  <script defer src="./app.js?v=1.1.0"></script>
 </head>
 <body>
   <header>
@@ -34,10 +35,20 @@
         <div><dt><svg class="icon clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg> 未到</dt><dd id="absent">0</dd></div>
       </dl>
     </section>
+    <section class="source card" aria-label="班表來源">
+      <div>
+        <strong id="sourceState" role="status"></strong>
+        <p id="sourceHint"></p>
+      </div>
+      <div class="actions">
+        <button id="today" hidden>返回今日</button>
+        <button id="months"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>班表管理</button>
+      </div>
+    </section>
     <div class="layout">
       <div class="column">
         <section class="card">
-          <h2><svg class="icon list" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h11m-11 6h11m-11 6h11M3 6l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2"/></svg> 今日班表<span id="total"></span></h2>
+          <h2><svg class="icon list" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h11m-11 6h11m-11 6h11M3 6l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2"/></svg> <span id="scheduleTitle">今日班表</span><span id="total"></span></h2>
           <div id="empty">
             <svg width="168" height="104" viewBox="0 0 168 104" aria-hidden="true">
               <path fill="#e2f4ed" d="M34 91C4 62 42 16 65 18c40 5 60-10 76 25 12 27-5 49-25 49Z"/>
@@ -73,7 +84,7 @@
           <div id="schedule"></div>
         </section>
         <section class="card">
-          <h2><svg class="icon attendance" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="3"/><rect fill="white" x="8" y="2" width="8" height="5" rx="2"/><path d="m8 14 3 3 5-6"/></svg> 到班點名</h2>
+          <h2><svg class="icon attendance" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="3"/><rect fill="white" x="8" y="2" width="8" height="5" rx="2"/><path d="m8 14 3 3 5-6"/></svg> <span id="rollTitle">到班點名</span></h2>
           <div class="groups">
             <section class="group A">
               <h3><span>A班</span>10:00–19:00<strong id="countA" aria-live="polite"></strong></h3>
@@ -93,6 +104,7 @@
           <button id="copy" class="primary"><svg class="icon copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg> 一鍵複製文字</button>
           <p id="message" role="status"></p>
         </section>
+        <button id="restore" hidden>恢復今日原始班表</button>
         <button id="reset"><svg class="icon reset" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg> 重置今日班表</button>
       </div>
     </div>
@@ -110,6 +122,53 @@
     </form>
     <div id="roster"></div>
     <button id="done">完成</button>
+  </dialog>
+  <dialog id="planner" aria-labelledby="plannerTitle">
+    <h2 id="plannerTitle">班表管理<button id="closePlanner">關閉</button></h2>
+    <div id="library">
+      <button id="copyPrompt">複製 GPT 班表辨識指令</button>
+      <p id="promptStatus" role="status"></p>
+      <textarea id="promptText" readonly hidden rows="7" aria-label="GPT 班表辨識指令">請把我提供的班表圖片轉成 DailyRollCall JSON Schema V1.0。這是資料格式版本，schemaVersion 固定為整數 1。每個年月分開產生一份 UTF-8 JSON。
+
+完整格式如下，示例人員及日期請換成圖片內容。
+{"schemaVersion":1,"year":2026,"month":12,"coveredDays":[1,2,3,4,5],"employees":[{"name":"範例甲","shifts":{"1":"O","2":"A","3":"B","4":"休","5":null}}]}
+
+所有欄位必填。year 是四位西元整數（1000～9999），month 是 1～12 的整數。若圖片未標示年份，先詢問我。月份或日期不清楚時也要先確認。
+coveredDays 是非空、無重複、由小到大排列的整數日期陣列，只列圖片實際涵蓋的日期，可為上半月、下半月、整月或部分修正日。核對當月天數與閏年，勿自行補齊圖片外的日期。
+employees 是非空陣列，依圖片順序納入所有職等及組別的人員，不篩選。name 是去除前後空白的非空單行姓名，不可重複。shifts 是物件，鍵為不補零的日期字串，每個 coveredDays 日期恰好出現一次，不可多也不可少。
+合法值僅有 "A"、"B"、"O"、"休"、null。O 班務必保留原始大寫 O，不可改為 A 或數字 0。只有明確的休假填 "休"。可確認是空白或尚未排定的格子填 JSON 的 null，不可填 "null" 或當成休假。
+不得猜測模糊姓名或班別。遇到姓名重複、無法辨識、未知符號或內容衝突時，先逐項列出位置、日期、可辨識的姓名或符號，要求我確認，暫不輸出最終 JSON。
+完成後核對原圖的姓名數量、日期數量、每人班別鍵及總格數，確認沒有漏列、重複、錯欄或違規值。確認後只提供可直接貼上或下載的合法 JSON，不加 Markdown、程式碼圍欄、註解或額外說明。</textarea>
+      <h3 id="importTitle">匯入班表</h3>
+      <p class="helper">選取 UTF-8 JSON 檔案或貼上文字。預覽確認後才會儲存。</p>
+      <label class="fileButton">選擇 JSON 檔案<input type="file" id="jsonFile" accept=".json,application/json"></label>
+      <textarea id="jsonText" rows="4" aria-label="班表 JSON" placeholder="在此貼上 JSON" spellcheck="false" autocapitalize="off"></textarea>
+      <div class="actions">
+        <button id="previewImport" class="primary">預覽匯入</button>
+        <button id="clearImport">取消匯入</button>
+      </div>
+      <p id="importError" role="alert"></p>
+      <h3>已儲存的月班表</h3>
+      <div id="savedMonths"></div>
+    </div>
+    <div id="review" hidden>
+      <h3 id="reviewTitle"></h3>
+      <p id="summary"></p>
+      <p id="changes"></p>
+      <p id="caution"></p>
+      <label class="pickDay">依日期核對<select id="reviewDay"></select></label>
+      <div id="dayRows"></div>
+      <details id="diff">
+        <summary id="diffTitle"></summary>
+        <ul id="differences"></ul>
+      </details>
+      <label id="ackRow" class="arrival"><input type="checkbox" id="ack">我已確認尚未排定的資料及保留規則</label>
+      <p id="saveError" role="alert"></p>
+      <div class="actions">
+        <button id="apply" class="primary">確認匯入</button>
+        <button id="back">取消匯入</button>
+      </div>
+    </div>
   </dialog>
 </body>
 </html>

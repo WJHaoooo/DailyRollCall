@@ -7,11 +7,11 @@ const { chromium } = require(process.argv[2] || 'playwright');
 const prefix = '/DailyRollCall/';
 const types = new Map([
   ['index.html', 'text/html'], ['app.js', 'text/javascript'],
-  ['style.css', 'text/css'], ['icon.png', 'image/png']
+  ['schedules.js', 'text/javascript'], ['style.css', 'text/css'], ['icon.png', 'image/png']
 ]);
 
 const server = http.createServer((req, res) => {
-  const file = req.url === prefix ? 'index.html' : req.url.slice(prefix.length);
+  const file = req.url === prefix ? 'index.html' : req.url.slice(prefix.length).split('?')[0];
   if (!req.url.startsWith(prefix) || !types.has(file)) return res.writeHead(404).end();
   res.setHeader('Content-Type', types.get(file));
   res.end(fs.readFileSync(path.join(__dirname, '..', file)));
@@ -75,7 +75,7 @@ async function run(browser) {
       }).map(node => node.outerHTML)), []);
   };
 
-  assert.deepEqual([...requests].sort(), [url, url+'app.js', url+'icon.png', url+'style.css'].sort());
+  assert.deepEqual([...requests].sort(), [url, url+'app.js?v=1.1.0', url+'schedules.js?v=1.1.0', url+'icon.png', url+'style.css?v=1.1.0'].sort());
   assert.ok(await page.evaluate(() => document.images[0].naturalWidth === 180 &&
     getComputedStyle(document.querySelector('.layout')).display === 'grid'));
   pass('子路徑資源與無外部請求');
@@ -133,22 +133,27 @@ async function run(browser) {
   pass('點姓名、統計、班別互斥、換班保留、取消再排清除點名');
 
   await el('#date').fill('2024-02-29');
-  const leap = exact.replace('12/16（三）','2/29（四）');
+  // F16 改為查看指定日原始班表。核對閏日後，回到今天驗證原有名單、點名及完整回報。
+  const leap = (heading + '\n\n\n「B班」').replace('12/16（三）','2/29（四）');
   assert.equal(await report(), leap);
   await page.reload();
   assert.equal(await report(), leap);
   assert.equal((await readDay()).date, '2026-12-16');
+  assert.equal(await date(),'2024-02-29');
+  assert.equal(await el('#present').textContent(),'—');
+  await click('#today');
+  assert.equal(await report(),exact);
   await counts(4,1,'0 / 2','1 / 2');
   pass('手選閏日、星期、同日恢復班表與到班狀態');
 
   await click('#copy');
-  assert.equal(await page.evaluate(() => window.copied), leap);
+  assert.equal(await page.evaluate(() => window.copied), exact);
   assert.equal(await el('#message').textContent(),'已複製');
   await el('#message').waitFor({state:'hidden'});
   await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw Error('denied'); }; });
   await click('#copy');
   assert.match(await el('#message').textContent(), /手動複製/);
-  assert.deepEqual(await el('#preview').evaluate(t => [t.selectionStart,t.selectionEnd]),[0,leap.length]);
+  assert.deepEqual(await el('#preview').evaluate(t => [t.selectionStart,t.selectionEnd]),[0,exact.length]);
   await page.evaluate(() => Object.defineProperty(navigator,'clipboard',{value:undefined}));
   await click('#copy');
   assert.match(await el('#message').textContent(), /無法自動複製/);
@@ -162,7 +167,7 @@ async function run(browser) {
   assert.match(await el('#error').textContent(), /已存在/);
   await submit('測試改');
   assert.equal((await readPeople())[3].id, people[3].id);
-  assert.equal(await report(), leap.replace('測試丁','測試改'));
+  assert.equal(await report(), exact.replace('測試丁','測試改'));
   assert.equal(await el('#rollB span').last().textContent(),'測試改');
   assert.ok(await el('#rollB input').last().isChecked());
   await confirm(last.locator('.delete'), false);
@@ -171,7 +176,7 @@ async function run(browser) {
   await click('#done');
   assert.equal((await readPeople()).length,4);
   assert.ok(!(people[3].id in (await readDay()).shifts));
-  assert.equal(await report(), leap.replace('\n測試丁1300',''));
+  assert.equal(await report(), exact.replace('\n測試丁1300',''));
   await counts(3,0,'0 / 2','0 / 1');
   pass('桌面修改、重複檢查、保留 ID、取消及確認刪除、即時同步');
 
@@ -185,7 +190,7 @@ async function run(browser) {
   await counts(4,1,'1 / 2','0 / 2');
   await confirm(el('#reset'),true);
   await counts(0,0,'0 / 0','0 / 0');
-  assert.equal(await date(),'2024-02-29');
+  assert.equal(await date(),'2026-12-16');
   assert.equal(await schedule.count(),4);
   assert.deepEqual((await readDay()).shifts,{});
   pass('特殊字元安全渲染、9 種寬度與觸控尺寸、手動重置與取消');
@@ -244,7 +249,11 @@ async function main() {
     browser = await chromium.launch({ executablePath: process.argv[3] });
     console.log('Chromium',browser.version());
     await run(browser);
-    console.log(checks,'passed');
+    console.log('V1.0',checks,'passed');
+    if (process.argv.includes('--monthly')) {
+      await require('./monthly.cjs')(browser,'http://127.0.0.1:' + server.address().port + prefix,pass);
+      console.log('Total',checks,'passed');
+    }
   } finally {
     server.close();
     await browser?.close();

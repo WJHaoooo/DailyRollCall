@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "year": 2026,
+  "month": 12,
+  "coveredDays": [16, 17, 18],
+  "employees": [
+    {"name": "範例甲", "shifts": {"16": "O", "17": "休", "18": "A"}},
+    {"name": "範例乙", "shifts": {"16": "B", "17": "休", "18": "O"}},
+    {"name": "範例丙", "shifts": {"16": null, "17": "休", "18": "B"}}
+  ]
+}

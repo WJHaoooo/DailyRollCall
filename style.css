@@ -183,3 +183,55 @@ dialog[open] { display: flex; flex-direction: column; padding: var(--pad); gap: 
   .primary:hover { background: #056353 }
   .segment label:hover { box-shadow: inset 0 0 0 1px #b8cfca; border-radius: 8px }
 }
+
+/* 班表來源與月份管理沿用原本卡片、按鈕及對話框。 */
+.source, .actions, .pickDay, .fileButton {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.source {
+  justify-content: space-between; margin-bottom: var(--gap);
+  padding-block: 12px; border-radius: 14px;
+}
+.source > div:first-child { flex: 1 1 160px; overflow-wrap: anywhere }
+.source strong, #months, #restore, .fileButton, #copyPrompt { color: var(--green) }
+.source p, .helper, .monthCard p { color: var(--muted); font-size: 14px }
+#months, #restore, .fileButton, #copyPrompt { border: 1px solid #bad7d0 }
+.source .actions { margin-left: auto }
+.source .pending, .pending, #caution { color: #914813 }
+.readonly { cursor: default; overflow-wrap: anywhere }
+#planner { width: min(94%, 600px); overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain }
+#planner[open] { display: block }
+#planner h2 { justify-content: space-between; margin-bottom: 14px }
+#planner h3 { font-size: 18px; margin-block: 18px 6px }
+#planner textarea { min-height: 0; margin-block: 10px; line-height: 1.5; padding: 12px }
+#planner .actions > button, .pickDay select { flex: 1 0 auto }
+#copyPrompt { width: 100% }
+.fileButton {
+  width: fit-content; position: relative; cursor: pointer; border-radius: 10px;
+  min-height: 44px; margin-top: 12px; padding: 8px 12px; font-weight: 600;
+}
+.fileButton input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.fileButton:focus-within { outline: 3px solid #3685c7 }
+.monthCard { padding: 12px; border-radius: 12px; margin-top: 10px; background: #f3f8f6 }
+.monthCard .actions, #promptStatus:not(:empty), #changes:not(:empty) { margin-top: 8px }
+#planner .monthCard button { font-size: 14px; padding-inline: 10px }
+#importError, #saveError { color: #ad3524; margin-top: 8px }
+#summary, #changes, #caution { white-space: pre-line; font-size: 15px }
+#caution:not(:empty) { background: #fff4df; border-radius: 10px; padding: 10px; margin-block: 12px }
+.pickDay { margin-top: 16px; font-weight: 600 }
+.pickDay select {
+  font: inherit; color: var(--ink); background: white; min-height: 44px;
+  padding-inline: 12px; border: 1px solid #bad7d0; border-radius: 10px;
+}
+#dayRows, #differences { max-height: 32vh; overflow: auto; padding-right: 4px; margin-block: 10px }
+#dayRows strong { max-width: 58%; text-align: right }
+#diff summary { cursor: pointer; min-height: 44px; padding-block: 10px; color: var(--green); font-weight: 600 }
+#differences { padding-left: 24px; font-size: 15px }
+#differences li { margin-bottom: 6px }
+#ackRow { align-items: center; font-size: 15px }
+#ack { flex: none }
+@media (max-width: 400px) {
+  .source .actions { margin: 0; width: 100% }
+  .source button { flex: 1 }
+  .monthCard .actions { display: grid; grid-template-columns: 1fr 1fr }
+}
