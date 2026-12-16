@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f7f6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="每日點名助手">
+  <title>每日點名助手</title>
+  <link rel="apple-touch-icon" href="./icon.png">
+  <link rel="icon" href="./icon.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <h1><img src="./icon.png" width="40" height="40" alt="">每日點名助手</h1>
+      <button id="manage"><svg class="icon people" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1"/></svg> 人員管理</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="warning" role="alert" hidden></p>
+    <section class="card summary" aria-label="日期與出勤統計">
+      <label class="date">
+        <svg class="icon calendar" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
+        <span>回報日期<strong id="dateLabel"></strong></span>
+        <svg class="icon down" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        <input type="date" id="date" aria-label="回報日期" min="0001-01-01" max="9999-12-31" required>
+      </label>
+      <dl aria-live="polite">
+        <div><dt><svg class="icon people" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1"/></svg> 應到</dt><dd id="expected">0</dd></div>
+        <div><dt><svg class="icon check" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg> 實到</dt><dd id="present">0</dd></div>
+        <div><dt><svg class="icon clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg> 未到</dt><dd id="absent">0</dd></div>
+      </dl>
+    </section>
+    <div class="layout">
+      <div class="column">
+        <section class="card">
+          <h2><svg class="icon list" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h11m-11 6h11m-11 6h11M3 6l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2"/></svg> 今日班表<span id="total"></span></h2>
+          <div id="empty">
+            <svg width="168" height="104" viewBox="0 0 168 104" aria-hidden="true">
+              <path fill="#e2f4ed" d="M34 91C4 62 42 16 65 18c40 5 60-10 76 25 12 27-5 49-25 49Z"/>
+              <ellipse cx="82" cy="93" rx="65" ry="4" fill="#d4eae3"/>
+              <g fill="#76bdab">
+                <path d="M45 91C6 93 5 56 13 61q22 7 32 30"/>
+                <path d="M41 90Q17 31 35 45q12 13 6 45" fill="#acdcca"/>
+                <path d="M123 90q28-35 30-21-6 20-30 21"/>
+              </g>
+              <g transform="rotate(-8 80 54)">
+                <rect x="48" y="11" width="65" height="82" rx="8" fill="#187b6d"/>
+                <rect x="53" y="16" width="55" height="71" rx="4" fill="white"/>
+                <rect x="66" y="7" width="29" height="15" rx="5" fill="#8ed0ba"/>
+                <circle cx="80" cy="12" r="3" fill="white"/>
+                <g fill="none" stroke-linecap="round" stroke-width="3.5">
+                  <path stroke="#24a082" d="m62 35 3 3 6-7m-9 20 3 3 6-7m-9 20 3 3 6-7"/>
+                  <path stroke="#bfd9d3" d="M79 35h19M79 51h19M79 67h13"/>
+                </g>
+              </g>
+              <g transform="rotate(32 119 61)">
+                <rect x="113" y="26" width="12" height="58" rx="4" fill="#f9b241"/>
+                <path fill="#ffda93" d="M113 36h5v46h-5zM113 82h12l-6 12Z"/>
+                <path fill="#264e49" d="M116 88h6l-3 6Z"/>
+                <path stroke="white" stroke-width="3" d="M113 36h12"/>
+              </g>
+              <path d="m127 8 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#f9b241"/>
+              <circle cx="30" cy="25" r="3" fill="#6bb7a3"/>
+            </svg>
+            <h3>尚未新增人員</h3>
+            <p>先建立人員名單，就能開始排班與點名。</p>
+            <button class="primary" id="add"><svg class="icon plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg> 新增人員</button>
+          </div>
+          <div id="schedule"></div>
+        </section>
+        <section class="card">
+          <h2><svg class="icon attendance" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="3"/><rect fill="white" x="8" y="2" width="8" height="5" rx="2"/><path d="m8 14 3 3 5-6"/></svg> 到班點名</h2>
+          <div class="groups">
+            <section class="group A">
+              <h3><span>A班</span>10:00–19:00<strong id="countA" aria-live="polite"></strong></h3>
+              <div id="rollA"></div>
+            </section>
+            <section class="group B">
+              <h3><span>B班</span>13:00–22:00<strong id="countB" aria-live="polite"></strong></h3>
+              <div id="rollB"></div>
+            </section>
+          </div>
+        </section>
+      </div>
+      <div class="column side">
+        <section class="card report">
+          <h2><label for="preview"><svg class="icon report" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 2v7h7M8 13h8m-8 4h6"/></svg> 回報文字預覽</label></h2>
+          <textarea id="preview" rows="10" readonly spellcheck="false"></textarea>
+          <button id="copy" class="primary"><svg class="icon copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg> 一鍵複製文字</button>
+          <p id="message" role="status"></p>
+        </section>
+        <button id="reset"><svg class="icon reset" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg> 重置今日班表</button>
+      </div>
+    </div>
+  </main>
+  <dialog id="manager" aria-labelledby="managerTitle">
+    <h2 id="managerTitle"><svg class="icon people" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1"/></svg> 人員管理<button id="close" aria-label="關閉"><svg class="icon close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></h2>
+    <form id="editor">
+      <label for="name" id="action">新增人員</label>
+      <div class="fields">
+        <input type="text" id="name" autofocus autocomplete="off" placeholder="輸入姓名" aria-describedby="error">
+        <button class="primary" id="save">新增</button>
+        <button type="button" id="cancel" hidden>取消</button>
+      </div>
+      <p id="error" role="alert"></p>
+    </form>
+    <div id="roster"></div>
+    <button id="done">完成</button>
+  </dialog>
+</body>
+</html>
