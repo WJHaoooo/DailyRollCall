@@ -28,18 +28,27 @@ module.exports = async function run(browser,url,pass) {
   const text = s => el(s).textContent();
   const snapshot = () => page.evaluate(()=>({...localStorage}));
   const get = async key => JSON.parse((await snapshot())[key]);
-  const day = () => get(dayKey);
-  const roster = () => get(peopleKey);
-  const month = async (key='2026-12') => (await get(monthsKey))[key];
+  const workspaceKey = 'DailyRollCall.workspace.v2';
+  const workspace = () => get(workspaceKey);
+  const day = async () => (await workspace()).day;
+  const roster = async () => (await workspace()).groups[0].people;
+  const month = async (key='2026-12') => ((await workspace()).groups[0].months)[key];
   const report = () => el('#preview').inputValue();
   const select = date => el('#date').fill(date);
-  const shift = (index,value) => el('.segment').nth(index).locator('input').nth(value).check();
+  const shift = async (index,value) => {
+    await click('#adjust');
+    await el('.segment').nth(index).locator('input').nth(value).check();
+    await click('#backRoll');
+  };
   const time = iso => page.clock.setFixedTime(new Date(iso));
-  const open = async () => { if (!await el('#planner').isVisible()) await click('#months'); };
+  const open = async () => { if (!await el('#planner').isVisible()) { await click('#nav-admin'); await click('#months'); } };
   const preview = async obj => {
     await open();
     await el('#jsonText').fill(typeof obj==='string' ? obj : JSON.stringify(obj));
     await click('#previewImport');
+    if (await el('#review').isVisible() && obj.schemaVersion === 1) {
+      await el('#mapping select').selectOption((await workspace()).active);
+    }
   };
   const apply = async () => {
     if (await el('#ack').isVisible()) await el('#ack').check();
@@ -78,6 +87,10 @@ module.exports = async function run(browser,url,pass) {
   await page.reload();
   await page.reload();
   assert.deepEqual(await snapshot(),legacy);
+  await el('#legacyName').fill('餐飲');
+  await click('#upgradeForm .primary');
+  assert.equal((await roster())[0].id,id);
+  for (const [key,value] of Object.entries(legacy)) assert.equal((await snapshot())[key],value);
   assert.equal(await el('#date').inputValue(),'2026-12-15');
   assert.equal(await el('.groups .arrival input').count(),0);
   await click('#today');
@@ -89,7 +102,7 @@ module.exports = async function run(browser,url,pass) {
   const before = await snapshot();
   const valid = data([1],{' 測試 ': 'A'});
   for (const [invalid,reason] of [
-    ['{',/JSON 格式/], [{...valid,schemaVersion:2},/schemaVersion/],
+    ['{',/JSON 格式/], [{...valid,schemaVersion:3},/schemaVersion/],
     [{...valid,year:999},/年份/], [{...valid,month:13},/月份/],
     [{...valid,employees:[]},/至少/], [data([1],{' ':'O'}),/姓名/],
     [data([1],{'重複':'O',' 重複 ':'B'}),/重複/], [data([1,1],{甲:'A'}),/重複日期/],
@@ -112,15 +125,17 @@ module.exports = async function run(browser,url,pass) {
   assert.deepEqual(await snapshot(),before);
   pass('文字貼上、合法閏日、姓名去空白與取消匯入');
 
-  await click('#copyPrompt');
+  await click('#closePlanner');
+  await click('#promptAction');
   const prompt = await page.evaluate(()=>window.lastCopy);
-  for (const word of ['schemaVersion','coveredDays','employees','shifts','年份','職等','組別','null','Markdown','O 班']) assert.ok(prompt.includes(word));
+  for (const word of ['schemaVersion','coveredDays','employees','shifts','年份','職等','組別','null','Markdown','大寫 O']) assert.ok(prompt.includes(word));
   await page.evaluate(()=>{ navigator.clipboard.writeText=async()=>{throw Error('denied')}; });
-  await click('#copyPrompt');
+  await click('#promptAction');
   assert.ok(await el('#promptText').isVisible());
   assert.equal(await el('#promptText').inputValue(),prompt);
   pass('GPT 固定指令複製與失敗時手動選取');
 
+  await open();
   await el('#jsonFile').setInputFiles(path.join(__dirname,'../example.json'));
   await el('#review').waitFor({state:'visible'});
   assert.match(await text('#summary'),/A 1 筆 · B 2 筆 · O 2 筆 · 休 3 筆 · 尚未排定 1 筆/);
@@ -178,6 +193,8 @@ module.exports = async function run(browser,url,pass) {
   assert.deepEqual(await snapshot(),manualStorage);
   pass('重複匯入不覆蓋臨時班表');
 
+  await click('#nav-roll');
+  await click('#adjust');
   await confirm(el('#restore'),false);
   assert.deepEqual(await day(),manual);
   await confirm(el('#restore'));
@@ -187,7 +204,9 @@ module.exports = async function run(browser,url,pass) {
   await page.reload();
   assert.equal(await text('#expected'),'0');
   assert.deepEqual(await month(),original);
+  await click('#adjust');
   await confirm(el('#restore'));
+  await click('#backRoll');
   assert.equal(await report(),exact);
   pass('恢復原始班表、取消、手動重置後重載仍空白');
 
@@ -209,7 +228,7 @@ module.exports = async function run(browser,url,pass) {
       if (k===key) throw new DOMException('full','QuotaExceededError');
       write.call(this,k,v);
     };
-  },monthsKey);
+  },workspaceKey);
   await preview(update);
   await el('#ack').check();
   await click('#apply');
@@ -217,7 +236,7 @@ module.exports = async function run(browser,url,pass) {
   assert.deepEqual(await snapshot(),previous);
   await page.reload();
   assert.equal(await text('#present'),'2');
-  pass('第三個鍵寫入失敗時名單、今日進度與原月份完整回復');
+  pass('整份狀態寫入失敗時名單、今日進度與原月份完整回復');
 
   await importData(update);
   const updated = await day();
@@ -254,9 +273,10 @@ module.exports = async function run(browser,url,pass) {
   assert.equal(january.days.length,31);
   assert.equal(january.rows[id][15],'O');
   assert.equal(january.rows[id][16],'B');
-  await open();
-  const card = el('.monthCard').first();
-  assert.equal(await el('.monthCard').count(),3);
+  await click('#nav-admin');
+  await click('#browse');
+  const card = el('#savedMonths .monthCard').first();
+  assert.equal(await el('#savedMonths .monthCard').count(),3);
   assert.match(await card.textContent(),/涵蓋 31 天 · 完整排定 31 天 · 1 人/);
   await card.getByText('查看').click();
   await el('#reviewDay').selectOption('31');
@@ -277,19 +297,24 @@ module.exports = async function run(browser,url,pass) {
   await click('#save');
   await click('#done');
   assert.equal((await roster())[0].id,id);
-  await open();
+  await click('#browse');
   const downloaded = page.waitForEvent('download');
   await card.getByText('匯出 JSON').click();
   const download = await downloaded;
   const chunks = [];
   for await (const chunk of await download.createReadStream()) chunks.push(chunk);
   const json = Buffer.concat(chunks);
-  assert.deepEqual(JSON.parse(json.toString()),data(dates(1,31),{'新代號':[...Array(15).fill('O'),...Array(16).fill('B')]},1,2027));
+  const expected = data(dates(1,31),{'新代號':[...Array(15).fill('O'),...Array(16).fill('B')]},1,2027);
+  expected.schemaVersion = 2;
+  expected.employees[0].group = '餐飲';
+  assert.deepEqual(JSON.parse(json.toString()),expected);
   await confirm(card.locator('.delete'),false);
-  assert.equal(await el('.monthCard').count(),3);
+  assert.equal(await el('#savedMonths .monthCard').count(),3);
   await confirm(card.locator('.delete'));
   assert.equal(await month('2027-01'),undefined);
   assert.equal((await roster()).length,4);
+  await click('#closePlanner');
+  await open();
   await el('#jsonFile').setInputFiles({name:download.suggestedFilename(),mimeType:'application/json',buffer:json});
   await el('#review').waitFor({state:'visible'});
   await apply();
@@ -313,7 +338,7 @@ module.exports = async function run(browser,url,pass) {
   assert.equal(await text('#countA'),'0 / 1');
   assert.match(await text('#sourceState'),/已載入今日班表/);
   assert.match(await report(),/新代號1000/);
-  assert.equal(Object.keys(await get(monthsKey)).length,3);
+  assert.equal(Object.keys((await workspace()).groups[0].months).length,3);
   pass('台灣跨日、跨月跨年自動載入、清除臨時調班與勾選');
 
   await importData(data([1],{'新代號':'休'},1,2027));
@@ -322,6 +347,7 @@ module.exports = async function run(browser,url,pass) {
   assert.equal(await text('#sourceState'),'已載入今日班表');
   await shift(0,0);
   assert.equal(await text('#sourceState'),'今日無人排班');
+  await click('#nav-admin');
   await click('#manage');
   const remove = el('#roster .delete').first();
   const impact = await confirm(remove,false);
@@ -329,7 +355,7 @@ module.exports = async function run(browser,url,pass) {
   await confirm(remove);
   await click('#done');
   assert.equal(await month('2027-01'),undefined);
-  for (const m of Object.values(await get(monthsKey))) assert.ok(!(id in m.rows));
+  for (const m of Object.values((await workspace()).groups[0].months)) assert.ok(!(id in m.rows));
   assert.equal((await roster()).length,3);
   pass('全員休假狀態、刪人影響範圍與所有月份連動清理');
 
@@ -366,13 +392,18 @@ module.exports = async function run(browser,url,pass) {
   await second.close();
   pass('另一分頁已點名時拒絕舊預覽寫入');
 
-  await page.evaluate(key=>localStorage.setItem(key,'{"bad":true}'), monthsKey);
+  await page.evaluate(key=>{
+    const data = JSON.parse(localStorage.getItem(key));
+    data.groups[0].months = {bad:true};
+    localStorage.setItem(key,JSON.stringify(data));
+  },workspaceKey);
   await page.reload();
   assert.ok(await el('#warning').isVisible());
   const damaged = await snapshot();
-  await preview(data([3],{測試:'A'},1,2027));
+  await preview(example);
+  await el('#ack').check();
   await click('#apply');
-  assert.match(await text('#saveError'),/原有月份資料/);
+  assert.match(await text('#saveError'),/原有資料/);
   assert.deepEqual(await snapshot(),damaged);
   assert.deepEqual(errors,[]);
   pass('損壞月份不覆寫、既有名單及當日資料受保護');

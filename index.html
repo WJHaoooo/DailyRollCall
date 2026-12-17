@@ -6,51 +6,42 @@
   <meta name="theme-color" content="#f5f7f6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="每日點名助手">
-  <title>每日點名助手</title>
-  <link rel="apple-touch-icon" href="./icon.png">
-  <link rel="icon" href="./icon.png">
-  <link rel="stylesheet" href="./style.css?v=1.1.0">
-  <script defer src="./schedules.js?v=1.1.0"></script>
-  <script defer src="./app.js?v=1.1.0"></script>
+  <title>每日點名助手 V1.2.0</title>
+  <link rel="apple-touch-icon" href="./icon.png?v=1.2.0">
+  <link rel="icon" href="./icon.png?v=1.2.0">
+  <link rel="stylesheet" href="./style.css?v=1.2.0">
+  <script defer src="./schedules.js?v=1.2.0"></script>
+  <script defer src="./groups.js?v=1.2.0"></script>
+  <script defer src="./rest.js?v=1.2.0"></script>
+  <script defer src="./adjustments.js?v=1.2.0"></script>
+  <script defer src="./backup.js?v=1.2.0"></script>
+  <script defer src="./app.js?v=1.2.0"></script>
 </head>
 <body>
   <header>
     <div class="wrap bar">
-      <h1><img src="./icon.png" width="40" height="40" alt="">每日點名助手</h1>
-      <button id="manage"><svg class="icon people" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1"/></svg> 人員管理</button>
+      <h1><img src="./icon.png?v=1.2.0" width="40" height="40" alt="">每日點名助手</h1>
+      <span id="activeBadge" hidden></span>
     </div>
   </header>
   <main class="wrap">
     <p id="warning" role="alert" hidden></p>
-    <section class="card summary" aria-label="日期與出勤統計">
-      <label class="date">
-        <svg class="icon calendar" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
-        <span>回報日期<strong id="dateLabel"></strong></span>
-        <svg class="icon down" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        <input type="date" id="date" aria-label="回報日期" min="0001-01-01" max="9999-12-31" required>
-      </label>
-      <dl aria-live="polite">
-        <div><dt><svg class="icon people" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1"/></svg> 應到</dt><dd id="expected">0</dd></div>
-        <div><dt><svg class="icon check" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg> 實到</dt><dd id="present">0</dd></div>
-        <div><dt><svg class="icon clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg> 未到</dt><dd id="absent">0</dd></div>
-      </dl>
+    <section id="upgrade" class="card" hidden>
+      <small class="helper">每日點名助手 V1.2.0</small>
+      <h2>將舊版資料歸入一個組別</h2>
+      <p id="legacyInfo"></p>
+      <p>原有名單、各月班表及今日進度會一起保留。完成後可再轉組。</p>
+      <form id="upgradeForm">
+        <label>組別名稱<input id="legacyName" placeholder="例如餐飲" autocomplete="off"></label>
+        <label class="swatch">識別顏色<input id="legacyColor" type="color"></label>
+        <div class="actions"><button class="primary">確認升級</button><button type="button" id="pauseUpgrade">暫不升級</button></div>
+      </form>
+      <button hidden id="resumeUpgrade">繼續升級</button>
     </section>
-    <section class="source card" aria-label="班表來源">
-      <div>
-        <strong id="sourceState" role="status"></strong>
-        <p id="sourceHint"></p>
-      </div>
-      <div class="actions">
-        <button id="today" hidden>返回今日</button>
-        <button id="months"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>班表管理</button>
-      </div>
-    </section>
-    <div class="layout">
-      <div class="column">
-        <section class="card">
-          <h2><svg class="icon list" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h11m-11 6h11m-11 6h11M3 6l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2"/></svg> <span id="scheduleTitle">今日班表</span><span id="total"></span></h2>
-          <div id="empty">
-            <svg width="168" height="104" viewBox="0 0 168 104" aria-hidden="true">
+    <div id="workspace" hidden>
+    <div id="switcher" role="group" aria-label="切換組別"></div>
+    <section class="card welcome" id="welcome" hidden>
+      <svg width="168" height="104" viewBox="0 0 168 104" aria-hidden="true">
               <path fill="#e2f4ed" d="M34 91C4 62 42 16 65 18c40 5 60-10 76 25 12 27-5 49-25 49Z"/>
               <ellipse cx="82" cy="93" rx="65" ry="4" fill="#d4eae3"/>
               <g fill="#76bdab">
@@ -77,15 +68,51 @@
               <path d="m127 8 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="#f9b241"/>
               <circle cx="30" cy="25" r="3" fill="#6bb7a3"/>
             </svg>
+      <h2>建立第一個組別</h2>
+      <p>先新增組別與人員，或從班表自動建立組別。</p>
+      <div class="actions"><button class="primary" id="startGroup">＋ 新增組別</button><button id="startImport">匯入月班表</button></div>
+    </section>
+    <div id="roll">
+    <section class="card summary" aria-label="日期與出勤統計">
+      <label class="date">
+        <svg class="icon calendar" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
+        <span>回報日期<strong id="dateLabel"></strong></span>
+        <svg class="icon down" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        <input type="date" id="date" aria-label="回報日期" min="0001-01-01" max="9999-12-31" required>
+      </label>
+      <dl aria-live="polite">
+        <div><dt><svg class="icon people" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1"/></svg> 應到</dt><dd id="expected">0</dd></div>
+        <div><dt><svg class="icon check" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg> 實到</dt><dd id="present">0</dd></div>
+        <div><dt><svg class="icon clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg> 未到</dt><dd id="absent">0</dd></div>
+      </dl>
+    </section>
+    <section class="source card" aria-label="班表來源">
+      <div>
+        <strong id="sourceState" role="status"></strong>
+        <p id="sourceHint"></p>
+        <details id="pendingList" hidden><summary>查看尚未排定名單</summary><p></p></details>
+      </div>
+      <div class="actions">
+        <button id="today" hidden>返回今日</button>
+        <button id="adjust">調整今日班表</button>
+      </div>
+    </section>
+    <details class="card" id="original" hidden>
+      <summary>查看當日原始班別</summary>
+      <div id="originalRows"></div>
+    </details>
+    <div class="layout">
+      <div class="column">
+        <section class="card">
+          <div id="empty">
+
             <h3>尚未新增人員</h3>
             <p>先建立人員名單，就能開始排班與點名。</p>
-            <button class="primary" id="add"><svg class="icon plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg> 新增人員</button>
+            <button class="primary" id="add"><svg class="icon plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg> 新增人員</button><button id="emptyImport">匯入月班表</button>
           </div>
-          <div id="schedule"></div>
-        </section>
-        <section class="card">
-          <h2><svg class="icon attendance" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="3"/><rect fill="white" x="8" y="2" width="8" height="5" rx="2"/><path d="m8 14 3 3 5-6"/></svg> <span id="rollTitle">到班點名</span></h2>
-          <div class="groups">
+
+          <h2 id="rollHeading"><svg class="icon attendance" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="3"/><rect fill="white" x="8" y="2" width="8" height="5" rx="2"/><path d="m8 14 3 3 5-6"/></svg> <span id="rollTitle">到班點名</span></h2>
+          <div class="groups" id="attendance">
             <section class="group A">
               <h3><span>A班</span>10:00–19:00<strong id="countA" aria-live="polite"></strong></h3>
               <div id="rollA"></div>
@@ -101,16 +128,143 @@
         <section class="card report">
           <h2><label for="preview"><svg class="icon report" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 2v7h7M8 13h8m-8 4h6"/></svg> 回報文字預覽</label></h2>
           <textarea id="preview" rows="10" readonly spellcheck="false"></textarea>
-          <button id="copy" class="primary"><svg class="icon copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg> 一鍵複製文字</button>
+          <button id="copy" class="primary"><svg class="icon copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg> <span id="copyLabel">一鍵複製文字</span></button>
           <p id="message" role="status"></p>
         </section>
+      </div>
+    </div>
+    </div>
+    <div id="adjustPage" hidden>
+      <button class="back" id="backRoll">‹ 返回點名</button>
+        <section class="card">
+          <h2><svg class="icon list" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h11m-11 6h11m-11 6h11M3 6l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2"/></svg> <span id="scheduleTitle">今日班表</span><span id="total"></span></h2>
+          <p id="adjustInfo"></p><div id="schedule"></div>
+        </section>
+
+      <div class="adjustActions">
         <button id="restore" hidden>恢復今日原始班表</button>
         <button id="reset"><svg class="icon reset" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg> 重置今日班表</button>
       </div>
     </div>
+    <section id="rest" hidden>
+      <section class="card">
+        <p id="restDate"></p>
+        <h2 id="restHeading"></h2>
+        <dl aria-live="polite">
+          <div><dt>已休息</dt><dd id="restDone"></dd></div>
+          <div><dt>尚未休息</dt><dd id="restLeft"></dd></div>
+          <div><dt>尚未到班</dt><dd id="restAbsent"></dd></div>
+        </dl>
+        <p id="restTip" class="helper"></p>
+        <p id="excluded" class="pending"></p>
+      </section>
+      <p id="restNotice" role="alert"></p>
+      <div class="groups">
+        <section class="group A card"><h3><span>A班</span>10:00<strong id="restCountA"></strong></h3><div id="restA"></div></section>
+        <section class="group B card"><h3><span>B班</span>13:00<strong id="restCountB"></strong></h3><div id="restB"></div></section>
+      </div>
+      <section class="card">
+        <details><summary>預覽休息回報</summary><textarea id="restReport" aria-label="休息回報" readonly rows="10"></textarea></details>
+        <button class="primary" id="copyRest"></button>
+        <p id="restMessage" role="status"></p>
+      </section>
+    </section>
+    <div id="admin" hidden>
+      <section class="card"><h2>組別與人員</h2>
+        <button id="teams"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>組別管理</button>
+        <button id="manage"><svg class="icon people" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1"/></svg> 人員管理</button>
+      </section>
+      <section class="card"><h2>班表</h2>
+        <button id="months"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>匯入月班表</button>
+        <button id="browse"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="3"/><path d="M9 4V2h6v2m-7 9 3 3 5-6"/></svg>已匯入班表</button>
+        <button id="promptAction">複製 GPT 班表辨識指令</button>
+        <p id="promptStatus" role="status"></p>
+        <textarea id="promptText" readonly hidden rows="7" aria-label="GPT 班表辨識指令">請將我提供的一張或多張班表圖片轉為 DailyRollCall JSON Schema V2。自動辨識每位員工姓名、組別、排班日期和班別。依年月分開，每個年月一份獨立 UTF-8 JSON。各組圖片可單獨處理，不必等待其他組。
+
+完整範例（請用圖片內容替換）
+{"schemaVersion":2,"year":2026,"month":12,"coveredDays":[1,2,3,4,5],"employees":[{"name":"範例甲","group":"商售","shifts":{"1":"O","2":"A","3":"B","4":"休","5":null}}]}
+
+所有欄位必填。schemaVersion 固定為整數 2。year 為四位西元整數，month 為 1～12 的整數。圖片未標示年份時先詢問我。coveredDays 是當月實際涵蓋的日期整數陣列，非空、遞增、不重複。支援上半月、下半月、整月或部分日期。檢查月份天數與閏年，不要補出範圍外的日期。
+employees 必須至少一人。納入所有組別與職等，不保存職等。name 和 group 必須是去掉前後空白的非空單行文字。按以下規則填 group。
+展覽體驗 → 展覽
+營運機動 → 機動
+商售收銀 → 商售
+(外)餐飲服務 → 餐飲
+(內外)餐飲服務 → 餐飲
+管理職 → 管理職
+儲備管理職 → 管理職
+管理職及儲備管理職一律歸入管理職。若已是上述管理組名則直接沿用。未知組別先問我，不可猜測。不同組別同名分開列出，同組同名須確認身分，不得擅自合併或重複列出。
+shifts 的鍵為不補零的日期字串，與 coveredDays 一一對應，不可缺漏或多列。合法值只有 "A"、"B"、"O"、"休"、null。保留大寫 O，不轉成 A 或 0。病或病假轉為 "休"。空白及尚未排定填 null，不是字串 "null"，不得當休假。
+若姓名、班別、日期模糊或班別未知，先列出圖片位置、組別、人員及日期要求確認。若多張圖片同一人同一天班別衝突，列出雙方內容讓我確認，禁止自行覆蓋。各圖日期範圍不同時先確認如何處理未提供的格子。
+核對各組姓名數量、日期數量及總班別格數（人數乘日期數），確認每人日期完整、無重複與錯欄。全部確認後只輸出可直接貼上或下載的合法 JSON，不加 Markdown、圍欄、註解或說明。多個年月請分成不同檔案，不能提供檔案時一次只輸出一個年月。</textarea>
+      </section>
+      <section class="card"><h2>資料</h2>
+        <button id="backup">匯出月班表 JSON</button>
+        <p class="helper">只匯出指定組別的原始月班表，不含調班、點名或休息紀錄。</p>
+      </section>
+      <section class="card">
+        <h2>完整 App 資料備份</h2>
+        <p class="helper">包含所有組別、人員姓名、排班及今日操作。請妥善保存，勿公開分享。</p>
+        <button id="downloadFull">下載完整備份</button>
+        <button id="openRestore">還原完整備份</button>
+        <p id="backupStatus" role="status"></p>
+      </section>
+      <small id="appVersion" class="helper">每日點名助手 V1.2.0</small>
+    </div>
+    </div>
   </main>
+  <nav id="tabs" hidden aria-label="主選單">
+    <button id="nav-roll" data-page="roll"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="3"/><path d="M9 4V2h6v2m-7 9 3 3 5-6"/></svg>點名</button>
+    <button id="nav-rest" data-page="rest"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 9h2a3 3 0 0 1 0 6h-2M8 2v3m5-3v3M3 22h16"/></svg>休息</button>
+    <button id="nav-admin" data-page="admin"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>管理</button>
+  </nav>
+  <dialog id="restoreDialog" aria-labelledby="restoreTitle">
+    <h2 id="restoreTitle">還原完整備份<button id="cancelRestore">取消</button></h2>
+    <p class="helper">請選擇完整備份 JSON。選取後會先檢查內容，不會立刻寫入。</p>
+    <label class="fileButton">選擇備份檔案<input id="restoreFile" type="file" accept=".json,application/json"></label>
+    <div id="restorePreview" hidden>
+      <div id="backupSummary"></div>
+      <p class="replaceWarning">現有資料將全部替換，不會合併。建議先下載目前資料並確認已保存。</p>
+      <button id="downloadBefore">先下載目前完整備份</button>
+      <p id="preStatus" role="status"></p>
+      <label class="acknowledge"><input id="replaceAck" type="checkbox">我了解現有資料會被替換</label>
+      <button id="restoreApply" disabled>確認還原並替換資料</button>
+    </div>
+    <p id="restoreError" role="alert"></p>
+  </dialog>
+  <dialog id="restImpact" aria-labelledby="impactTitle">
+    <h2 id="impactTitle">這項操作會影響今日休息</h2>
+    <p id="restAffected"></p>
+    <form method="dialog" class="choices">
+      <button value="keep" id="keepRest" class="primary"></button>
+      <button value="clear" id="clearRest" class="delete">清除受影響的休息紀錄並繼續</button>
+      <button value="cancel" autofocus>取消操作</button>
+    </form>
+  </dialog>
+  <dialog id="reopenRest" aria-label="重選接替人員">
+    <p id="reopenReason"></p>
+    <div id="newCover"></div>
+    <button id="reopenConfirm" class="primary">重選並取消完成</button>
+    <form method="dialog"><button>取消操作</button></form>
+  </dialog>
+  <dialog id="teamDialog" aria-labelledby="teamTitle">
+    <h2 id="teamTitle">組別管理<button id="teamClose">返回</button></h2>
+    <form id="teamForm">
+      <label>組別名稱<input id="teamName" placeholder="輸入組別名稱" autocomplete="off"></label>
+      <label class="swatch">識別顏色<input type="color" id="teamColor"></label>
+      <div class="actions"><button class="primary" id="teamSave">新增組別</button><button id="teamCancel" type="button" hidden>取消修改</button></div>
+    </form>
+    <p id="teamError" role="alert"></p><div id="teamList"></div>
+  </dialog>
+  <dialog id="transfer" aria-labelledby="transferTitle">
+    <h2 id="transferTitle">轉移人員</h2>
+    <p id="impact"></p><label>目標組別<select id="destination"></select></label>
+    <p role="alert" id="moveError"></p>
+    <div class="actions"><button class="primary" id="moveConfirm">確認轉組</button><button id="moveCancel">取消</button></div>
+  </dialog>
   <dialog id="manager" aria-labelledby="managerTitle">
     <h2 id="managerTitle"><svg class="icon people" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1"/></svg> 人員管理<button id="close" aria-label="關閉"><svg class="icon close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></h2>
+    <strong id="rosterGroup"></strong>
     <form id="editor">
       <label for="name" id="action">新增人員</label>
       <div class="fields">
@@ -126,19 +280,7 @@
   <dialog id="planner" aria-labelledby="plannerTitle">
     <h2 id="plannerTitle">班表管理<button id="closePlanner">關閉</button></h2>
     <div id="library">
-      <button id="copyPrompt">複製 GPT 班表辨識指令</button>
-      <p id="promptStatus" role="status"></p>
-      <textarea id="promptText" readonly hidden rows="7" aria-label="GPT 班表辨識指令">請把我提供的班表圖片轉成 DailyRollCall JSON Schema V1.0。這是資料格式版本，schemaVersion 固定為整數 1。每個年月分開產生一份 UTF-8 JSON。
-
-完整格式如下，示例人員及日期請換成圖片內容。
-{"schemaVersion":1,"year":2026,"month":12,"coveredDays":[1,2,3,4,5],"employees":[{"name":"範例甲","shifts":{"1":"O","2":"A","3":"B","4":"休","5":null}}]}
-
-所有欄位必填。year 是四位西元整數（1000～9999），month 是 1～12 的整數。若圖片未標示年份，先詢問我。月份或日期不清楚時也要先確認。
-coveredDays 是非空、無重複、由小到大排列的整數日期陣列，只列圖片實際涵蓋的日期，可為上半月、下半月、整月或部分修正日。核對當月天數與閏年，勿自行補齊圖片外的日期。
-employees 是非空陣列，依圖片順序納入所有職等及組別的人員，不篩選。name 是去除前後空白的非空單行姓名，不可重複。shifts 是物件，鍵為不補零的日期字串，每個 coveredDays 日期恰好出現一次，不可多也不可少。
-合法值僅有 "A"、"B"、"O"、"休"、null。O 班務必保留原始大寫 O，不可改為 A 或數字 0。只有明確的休假填 "休"。可確認是空白或尚未排定的格子填 JSON 的 null，不可填 "null" 或當成休假。
-不得猜測模糊姓名或班別。遇到姓名重複、無法辨識、未知符號或內容衝突時，先逐項列出位置、日期、可辨識的姓名或符號，要求我確認，暫不輸出最終 JSON。
-完成後核對原圖的姓名數量、日期數量、每人班別鍵及總格數，確認沒有漏列、重複、錯欄或違規值。確認後只提供可直接貼上或下載的合法 JSON，不加 Markdown、程式碼圍欄、註解或額外說明。</textarea>
+      <section id="importArea">
       <h3 id="importTitle">匯入班表</h3>
       <p class="helper">選取 UTF-8 JSON 檔案或貼上文字。預覽確認後才會儲存。</p>
       <label class="fileButton">選擇 JSON 檔案<input type="file" id="jsonFile" accept=".json,application/json"></label>
@@ -147,12 +289,16 @@ employees 是非空陣列，依圖片順序納入所有職等及組別的人員�
         <button id="previewImport" class="primary">預覽匯入</button>
         <button id="clearImport">取消匯入</button>
       </div>
-      <p id="importError" role="alert"></p>
+      </section><p id="importError" role="alert"></p>
+      <section id="archive"><label>管理組別<select id="monthGroup"></select></label>
       <h3>已儲存的月班表</h3>
-      <div id="savedMonths"></div>
+      <div id="savedMonths"></div></section>
     </div>
     <div id="review" hidden>
       <h3 id="reviewTitle"></h3>
+      <div id="mapping"></div>
+      <p id="conflict" role="alert"></p>
+      <label id="sameRow" class="acknowledge"><input type="checkbox" id="sameAck">確認同名者是不同人員，不執行轉組</label>
       <p id="summary"></p>
       <p id="changes"></p>
       <p id="caution"></p>
@@ -162,7 +308,8 @@ employees 是非空陣列，依圖片順序納入所有職等及組別的人員�
         <summary id="diffTitle"></summary>
         <ul id="differences"></ul>
       </details>
-      <label id="ackRow" class="arrival"><input type="checkbox" id="ack">我已確認尚未排定的資料及保留規則</label>
+      <label id="ackRow" class="acknowledge"><input type="checkbox" id="ack">我已確認尚未排定的資料及保留規則</label>
+      <div id="shiftConflicts"></div>
       <p id="saveError" role="alert"></p>
       <div class="actions">
         <button id="apply" class="primary">確認匯入</button>

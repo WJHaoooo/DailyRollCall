@@ -7,7 +7,7 @@ const { chromium } = require(process.argv[2] || 'playwright');
 const prefix = '/DailyRollCall/';
 const types = new Map([
   ['index.html', 'text/html'], ['app.js', 'text/javascript'],
-  ['schedules.js', 'text/javascript'], ['style.css', 'text/css'], ['icon.png', 'image/png']
+  ['backup.js','text/javascript'], ['adjustments.js','text/javascript'], ['rest.js','text/javascript'], ['groups.js','text/javascript'], ['schedules.js', 'text/javascript'], ['style.css', 'text/css'], ['icon.png', 'image/png']
 ]);
 
 const server = http.createServer((req, res) => {
@@ -44,10 +44,21 @@ async function run(browser) {
   const click = selector => el(selector).click();
   const report = () => el('#preview').inputValue();
   const date = () => el('#date').inputValue();
-  const readDay = () => page.evaluate(() => JSON.parse(localStorage.getItem('DailyRollCall.day')));
-  const readPeople = () => page.evaluate(() => JSON.parse(localStorage.getItem('DailyRollCall.people')));
+  const workspace = () => page.evaluate(()=>JSON.parse(localStorage.getItem('DailyRollCall.workspace.v2')));
+  const readDay = async () => (await workspace()).day;
+  const readPeople = async () => (await workspace()).groups[0].people;
+  async function createGroup() {
+    await click('#startGroup');
+    await el('#teamName').fill('餐飲');
+    await click('#teamSave');
+    await click('#teamClose');
+  }
   const schedule = el('#schedule .row');
-  const shift = (index, value) => schedule.nth(index).locator('input').nth(value).check();
+  const shift = async (index,value) => {
+    await click('#adjust');
+    await schedule.nth(index).locator('input').nth(value).check();
+    await click('#backRoll');
+  };
   const submit = async name => {
     await el('#name').fill(name);
     await click('#save');
@@ -62,8 +73,8 @@ async function run(browser) {
     assert.ok(seen);
   };
   const counts = async (all, arrived, a, b) => {
-    assert.deepEqual(await el('dd').allTextContents(), [all, arrived, all - arrived].map(String));
-    assert.deepEqual(await el('.group strong').allTextContents(), [a, b]);
+    assert.deepEqual(await el('#roll dd').allTextContents(), [all, arrived, all - arrived].map(String));
+    assert.deepEqual(await el('#roll .group strong').allTextContents(), [a, b]);
   };
   const layout = async width => {
     await page.setViewportSize({ width, height: 844 });
@@ -75,10 +86,13 @@ async function run(browser) {
       }).map(node => node.outerHTML)), []);
   };
 
-  assert.deepEqual([...requests].sort(), [url, url+'app.js?v=1.1.0', url+'schedules.js?v=1.1.0', url+'icon.png', url+'style.css?v=1.1.0'].sort());
+  assert.deepEqual([...requests].sort(), [url, url+'app.js?v=1.2.0', url+'schedules.js?v=1.2.0', url+'groups.js?v=1.2.0', url+'rest.js?v=1.2.0', url+'adjustments.js?v=1.2.0', url+'backup.js?v=1.2.0', url+'icon.png?v=1.2.0', url+'style.css?v=1.2.0'].sort());
   assert.ok(await page.evaluate(() => document.images[0].naturalWidth === 180 &&
     getComputedStyle(document.querySelector('.layout')).display === 'grid'));
+  assert.equal(await el('#appVersion').textContent(),'每日點名助手 V1.2.0');
   pass('子路徑資源與無外部請求');
+  assert.ok(await el('#welcome').isVisible());
+  await createGroup();
   assert.equal(await date(), '2026-12-16');
   assert.ok(await el('#empty').isVisible());
   assert.equal(await schedule.count(), 0);
@@ -160,6 +174,7 @@ async function run(browser) {
   pass('模擬複製成功與提示消失、權限拒絕、不支援、手動全選');
 
   await layout(1280);
+  await click('#nav-admin');
   await click('#manage');
   const last = el('#roster .row').nth(3);
   await last.locator('button').first().click();
@@ -174,6 +189,7 @@ async function run(browser) {
   assert.equal((await readPeople()).length,5);
   await confirm(last.locator('.delete'), true);
   await click('#done');
+  await click('#nav-roll');
   assert.equal((await readPeople()).length,4);
   assert.ok(!(people[3].id in (await readDay()).shifts));
   assert.equal(await report(), exact.replace('\n測試丁1300',''));
@@ -186,9 +202,11 @@ async function run(browser) {
   assert.ok((await report()).endsWith(special+'1300'));
   for (const w of [320,360,375,390,580,768,920,1024,1440]) await layout(w);
   await el('#rollA label').first().click();
+  await click('#adjust');
   await confirm(el('#reset'),false);
   await counts(4,1,'1 / 2','0 / 2');
   await confirm(el('#reset'),true);
+  await click('#backRoll');
   await counts(0,0,'0 / 0','0 / 0');
   assert.equal(await date(),'2026-12-16');
   assert.equal(await schedule.count(),4);
@@ -210,13 +228,22 @@ async function run(browser) {
     pass('台灣跨日重置並保留名單 ' + trigger);
   }
 
-  await page.evaluate(() => localStorage.setItem('DailyRollCall.day','{'));
+  await page.evaluate(() => {
+    const key='DailyRollCall.workspace.v2';
+    const data=JSON.parse(localStorage.getItem(key));
+    data.day = {};
+    localStorage.setItem(key,JSON.stringify(data));
+  });
   await page.reload();
   assert.ok(await el('#warning').isVisible());
   assert.equal(await schedule.count(),4);
   await shift(1,2);
-  await page.evaluate(() => localStorage.setItem('DailyRollCall.people','[{"id":null}]'));
+  await page.evaluate(() => localStorage.setItem('DailyRollCall.workspace.v2','{'));
   await page.reload();
+  assert.ok(await el('#warning').isVisible());
+  await page.evaluate(() => localStorage.setItem('DailyRollCall.workspace.v2','[{"id":null}]'));
+  await page.reload();
+  await createGroup();
   assert.ok(await el('#empty').isVisible());
   assert.ok(await el('#warning').isVisible());
   await click('#add');
@@ -231,6 +258,7 @@ async function run(browser) {
   });
   await page.reload();
   assert.match(await el('#warning').textContent(),/無法讀取/);
+  await createGroup();
   await click('#add');
   await submit('測試暫存');
   assert.match(await el('#error').textContent(),/無法保存/);
@@ -248,10 +276,20 @@ async function main() {
   try {
     browser = await chromium.launch({ executablePath: process.argv[3] });
     console.log('Chromium',browser.version());
+    const url='http://127.0.0.1:' + server.address().port + prefix;
+    if (process.argv.includes('--cd-only')) {
+      await require('./cd.cjs')(browser,url,pass);
+      console.log('Total',checks,'passed');
+      return;
+    }
     await run(browser);
     console.log('V1.0',checks,'passed');
     if (process.argv.includes('--monthly')) {
       await require('./monthly.cjs')(browser,'http://127.0.0.1:' + server.address().port + prefix,pass);
+      if (process.argv.includes('--groups')) {
+        await require('./groups.cjs')(browser,'http://127.0.0.1:' + server.address().port + prefix,pass);
+      }
+      if (process.argv.includes('--cd')) await require('./cd.cjs')(browser,url,pass);
       console.log('Total',checks,'passed');
     }
   } finally {

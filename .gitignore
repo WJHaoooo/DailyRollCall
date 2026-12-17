@@ -1,2 +1,24 @@
 .DS_Store
 Thumbs.db
+
+# 本機備份、匯出班表、私人圖片及驗收輸出
+*.json
+!/example.json
+*.png
+!/icon.png
+*.jpg
+*.jpeg
+*.heic
+*.webp
+*.zip
+*.log
+*.tmp
+*.har
+.env
+.env.*
+backups/
+screenshots/
+outputs/
+test-results/
+playwright-report/
+node_modules/
