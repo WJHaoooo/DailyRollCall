@@ -1,7 +1,9 @@
 'use strict';
 
 // 一次提交一份狀態，讓轉組、共同匯入與首次升級不會只寫入一部分。
-const workspaceKey = 'DailyRollCall.workspace.v2';
+const workspaceKey = 'DailyRollCall.workspace.v3';
+const previousKey = 'DailyRollCall.workspace.v2';
+let previousRaw=null;
 const legacyKeys = ['DailyRollCall.people', 'DailyRollCall.day', 'DailyRollCall.months.v1'];
 const colors = new Map([['餐飲','#244680'], ['商售','#f2bd32'], ['展覽','#71c6ed'],
   ['機動','#209466'], ['管理職','#d74646']]);
@@ -10,7 +12,7 @@ const newGroup = (name, color = groupColor(name)) => ({id:newId(), name, color, 
 const findGroup = (id, data = state) => data.groups.find(g => g.id === id);
 const current = () => findGroup(state.active);
 const cloneData = data => JSON.parse(JSON.stringify(data));
-const initialState = () => ({version:2,revision:1,rests:{},future:{}, active:null, groups:[], day:{date:today(),report:today(),shifts:{}}});
+const initialState = () => ({version:3,revision:2,templates:{},posts:{},plans:{},future:{}, active:null, groups:[], day:{date:today(),report:today(),shifts:{}}});
 let state, people, months, day;
 let saved = null;
 let legacy = null;
@@ -25,7 +27,7 @@ function activate(data) {
 }
 
 function validWorkspace(data) {
-  if (data?.version !== 2 || data.revision!==1 || !Array.isArray(data.groups) || !validDay(data.day)) return false;
+  if (![2,3].includes(data?.version) || !(data.revision===1 || (data.version===3 && data.revision===2)) || !Array.isArray(data.groups) || !validDay(data.day)) return false;
   const ids = new Set(), names = new Set(), personIds = new Set();
   for (const g of data.groups) {
     if (!g || typeof g.id!=='string' || typeof g.color!=='string' || !/^[a-f0-9]{32}$/.test(g.id) || ids.has(g.id) ||
@@ -39,7 +41,7 @@ function validWorkspace(data) {
     }
   }
   return (ids.size ? ids.has(data.active) : data.active === null) &&
-    Object.keys(data.day.shifts).every(id => personIds.has(id)) && validRests(data) && validFuture(data);
+    Object.keys(data.day.shifts).every(id => personIds.has(id)) && (data.version===2 ? validRests(data) : validPlans(data)) && validFuture(data);
 }
 
 function loadWorkspace() {
@@ -48,20 +50,32 @@ function loadWorkspace() {
     saved = localStorage.getItem(workspaceKey);
     if (saved !== null) {
       const data = JSON.parse(saved);
-      // AB 資料先在記憶體補上新欄位，第一次有效寫入才保存。
-      if (data?.version===2 && !('revision' in data) && !('rests' in data) && !('future' in data)) {
-        Object.assign(data,{revision:1,rests:{},future:{}});
-      }
-      if (!validWorkspace(data)) {
-        // 只要名單與月班表仍完整，就能在記憶體內重新建立今天的班表。
-        protectedData = true;
+      if (data?.version!==3 || !backupDataValid(data)) {
+        protectedData=true;
         warn('原有資料損壞，已保護原始內容。請核對資料，暫時無法保存變更。');
-        if (data?.version !== 2 || !Array.isArray(data.groups)) return;
-        data.day = initialState().day;
-        if (!validWorkspace(data)) return;
-        data.day = newDay(today(),data.groups);
+        if (data?.version!==3 || !Array.isArray(data.groups)) return;
+        data.day=initialState().day;
+        if (!backupDataValid(data)) return;
+        data.day=newDay(today(),data.groups);
       }
-      activate(data);
+      if (!protectedData && data.revision===1) {
+        const upgraded=upgradeAB(data);
+        activate(upgraded);
+        if (!commitWorkspace(upgraded)) warn('無法保存新版結構，已保留原始 AB 工作區。請檢查空間後重試。');
+      } else activate(data);
+      return;
+    }
+    previousRaw=localStorage.getItem(previousKey);
+    if (previousRaw!==null) {
+      const data=JSON.parse(previousRaw);
+      if (data?.version!==2) throw new SyntaxError();
+      const early=!('revision' in data) && !('rests' in data) && !('future' in data);
+      if (early) Object.assign(data,{revision:1,rests:{},future:{}});
+      const upgraded=upgradeV2(data);
+      activate(upgraded);
+      if (!early && !commitWorkspace(upgraded)) {
+        warn('升級無法保存，V1.2 原始資料已保留。請檢查空間、權限及其他分頁後再試。');
+      }
       return;
     }
     const raw = legacyKeys.map(key => localStorage.getItem(key));
@@ -86,11 +100,13 @@ function commitWorkspace(next,restore=false) {
       return false;
     }
     if (localStorage.getItem(workspaceKey) !== saved ||
+        (saved===null && localStorage.getItem(previousKey)!==previousRaw) ||
         (legacy && legacyKeys.some((k,i) => localStorage.getItem(k) !== legacy.raw[i]))) {
       warn('無法保存，其他頁面已修改資料。請重新整理後再試。');
       return false;
     }
-    if (next !== state && !validWorkspace(next)) {
+    if (!restore) refreshSheets(next);
+    if (next.version!==3 || !backupDataValid(next)) {
       warn('無法保存，名單、月份或今日班表不一致。原有資料未變更。');
       return false;
     }
@@ -161,6 +177,12 @@ function movePerson(next, id, destination) {
 let page = 'roll';
 function go(next) {
   checkDate();
+  if (next==='rest' && page!=='rest') {
+    restView='overview';
+    opened=null;
+    restScope='';
+  }
+  selectedDay='';unlocked=false;
   page = next;
   renderAll();
   window.scrollTo(0,0);
@@ -251,9 +273,13 @@ function teamSetup() {
         Object.keys(g.months).length + ' 個月班表。請先轉組或移除人員，確認已處理所有班表與今日資料。';
       return;
     }
-    if (!confirm('確定刪除空組別「' + g.name + '」？')) return;
+    if (!confirm('確定刪除空組別「' + g.name + '」及其 '+(state.posts[g.id]?.length ?? 0)+' 個崗位及 '+(state.templates[g.id]?.length ?? 0)+' 個範本？已存配置會保留在原組別快照，刪組後可從管理頁查閱快照。')) return;
     const groups = state.groups.filter(other => other.id !== g.id);
-    update({...state,groups,active:g.id === state.active ? groups[0]?.id ?? null : state.active});
+    const posts={...state.posts};
+    delete posts[g.id];
+    const templates={...state.templates};
+    delete templates[g.id];
+    update({...state,groups,posts,templates,active:g.id === state.active ? groups[0]?.id ?? null : state.active});
   }
   function list() {
     const root = byId('teamList');
@@ -289,6 +315,7 @@ function teamSetup() {
       next.groups.push(group);
       next.active = group.id;
     }
+    syncPlans(next);
     update(next);
   };
   byId('teamCancel').onclick = () => form();
@@ -303,7 +330,7 @@ function transferPerson(person) {
   const keys = Object.keys(months).filter(k => months[k].rows[person.id]);
   const days = keys.reduce((sum,k)=>sum+months[k].days.length,0);
   const shift = day.shifts[person.id];
-  byId('impact').textContent = '「' + person.name + '」將離開「' + current().name + '」，保留原始班別及今日進度。' +
+  byId('impact').textContent = '「' + person.name + '」將離開「' + current().name + '」，保留原始班別及今日點名。配置與輪休留在原組，接替僅保留姓名。' +
     '今日' + (shift ? shift.shift + '班，' + (shift.arrived ? '已到班' : '尚未到班') : '未排班') +
     '。涵蓋 ' + days + ' 天' + (keys.length ? '（' + keys.join('、') + '）' : '') +
     '。來源月份若已無人會移除，兩組缺少的日期格子會標為尚未排定。';
@@ -338,6 +365,7 @@ function startApp() {
   }
   teamSetup();
   setupRest();
+  setupJobs();
   setupBackup();
   for (const tab of document.querySelectorAll('#tabs button')) tab.onclick = () => go(tab.dataset.page);
   byId('adjust').onclick = () => go('adjustPage');

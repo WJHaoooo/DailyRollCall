@@ -73,6 +73,8 @@ function checkDate() {
   const midnight = Date.parse(date + 'T00:00:00+08:00') + 86400000;
   midnightTimer = setTimeout(checkDate, Math.max(100, midnight - Date.now() + 50));
   if (date === day.date) return false;
+  selectedDay='';unlocked=false;
+  for (const id of ['fieldDialog','postDialog']) byId(id).close();
   advanceDay(state,date);
   day=state.day;
   if (page==='adjustPage') page='roll';
@@ -265,6 +267,7 @@ function renderReport() {
 function renderAll() {
   renderNavigation();
   if (page==='rest') renderRest();
+  if (page==='admin') renderStorage();
   renderSchedule();
   renderGroups();
 }
@@ -363,7 +366,7 @@ function renderRoster() {
         ' 中此人的全部原始班別。若該月沒有其他人，該月班表也會刪除。' : '';
       const dates=futureDates(state,person.id);
       const extra=dates.length?' 同時移除提前調班（'+dates.join('、')+'）。':'';
-      if (!confirm('確定刪除「' + person.name + '」及其今日排班與點名資料？' + impact + extra)) return;
+      if (!confirm('確定刪除「' + person.name + '」及其今日排班與點名資料？已存配置及接替姓名仍保留。' + impact + extra)) return;
       checkDate();
       const next = cloneData(state);
       movePerson(next,person.id,null);
@@ -404,6 +407,7 @@ byId('editor').onsubmit = event => {
   } else {
     people.push({ id: newId(), name });
   }
+  syncPlans(state);
   save();
   refreshPeople();
 };

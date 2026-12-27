@@ -6,28 +6,36 @@
   <meta name="theme-color" content="#f5f7f6">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="每日點名助手">
-  <title>每日點名助手 V1.2.0</title>
-  <link rel="apple-touch-icon" href="./icon.png?v=1.2.0">
-  <link rel="icon" href="./icon.png?v=1.2.0">
-  <link rel="stylesheet" href="./style.css?v=1.2.0">
-  <script defer src="./schedules.js?v=1.2.0"></script>
-  <script defer src="./groups.js?v=1.2.0"></script>
-  <script defer src="./rest.js?v=1.2.0"></script>
-  <script defer src="./adjustments.js?v=1.2.0"></script>
-  <script defer src="./backup.js?v=1.2.0"></script>
-  <script defer src="./app.js?v=1.2.0"></script>
+  <title>每日點名助手 V1.3.0-rc.1</title>
+  <link rel="apple-touch-icon" href="./icon.png?v=1.3.0-rc.1">
+  <link rel="icon" href="./icon.png?v=1.3.0-rc.1">
+  <link rel="stylesheet" href="./style.css?v=1.3.0-rc.1">
+  <script defer src="./schedules.js?v=1.3.0-rc.1"></script>
+  <script defer src="./groups.js?v=1.3.0-rc.1"></script>
+  <script defer src="./plans.js?v=1.3.0-rc.1"></script>
+  <link rel="stylesheet" href="./field.css?v=1.3.0-rc.1">
+  <script defer src="./field.js?v=1.3.0-rc.1"></script>
+  <script defer src="./stages.js?v=1.3.0-rc.1"></script>
+  <script defer src="./templates.js?v=1.3.0-rc.1"></script>
+  <script defer src="./dates.js?v=1.3.0-rc.1"></script>
+  <script defer src="./reports.js?v=1.3.0-rc.1"></script>
+  <script defer src="./jobs.js?v=1.3.0-rc.1"></script>
+  <script defer src="./rest.js?v=1.3.0-rc.1"></script>
+  <script defer src="./adjustments.js?v=1.3.0-rc.1"></script>
+  <script defer src="./backup.js?v=1.3.0-rc.1"></script>
+  <script defer src="./app.js?v=1.3.0-rc.1"></script>
 </head>
 <body>
   <header>
     <div class="wrap bar">
-      <h1><img src="./icon.png?v=1.2.0" width="40" height="40" alt="">每日點名助手</h1>
+      <h1><img src="./icon.png?v=1.3.0-rc.1" width="40" height="40" alt="">每日點名助手</h1>
       <span id="activeBadge" hidden></span>
     </div>
   </header>
   <main class="wrap">
     <p id="warning" role="alert" hidden></p>
     <section id="upgrade" class="card" hidden>
-      <small class="helper">每日點名助手 V1.2.0</small>
+      <small class="helper">每日點名助手 V1.3.0-rc.1</small>
       <h2>將舊版資料歸入一個組別</h2>
       <p id="legacyInfo"></p>
       <p>原有名單、各月班表及今日進度會一起保留。完成後可再轉組。</p>
@@ -147,23 +155,53 @@
       </div>
     </div>
     <section id="rest" hidden>
-      <section class="card">
-        <p id="restDate"></p>
-        <h2 id="restHeading"></h2>
-        <dl aria-live="polite">
-          <div><dt>已休息</dt><dd id="restDone"></dd></div>
-          <div><dt>尚未休息</dt><dd id="restLeft"></dd></div>
-          <div><dt>尚未到班</dt><dd id="restAbsent"></dd></div>
-        </dl>
-        <p id="restTip" class="helper"></p>
-        <p id="excluded" class="pending"></p>
+      <section class="card restHeader">
+        <div class="fieldBar datePicker">
+          <label><span id="restDate"></span><input type="date" id="planDate" aria-label="配置日期"></label>
+          <button id="returnToday" hidden>今天</button><button id="unlockDay" hidden>解鎖編輯</button>
+        </div>
+        <div id="dateStatus"></div>
+        <div class="fieldBar scopeTitle"><h2 id="restHeading"></h2><button id="reports">回報匯出</button></div>
+        <div id="restStats">
+          <dl aria-live="polite">
+            <div><dt>已休／到班</dt><dd id="restDone"></dd></div>
+            <div><dt>尚未休息</dt><dd id="restLeft"></dd></div>
+            <div><dt>尚未到班</dt><dd id="restAbsent"></dd></div>
+          </dl>
+          <progress id="restProgress" aria-label="到班人員休息進度"></progress>
+        </div>
       </section>
+      <div class="pills" id="restViews" aria-label="休息管理">
+        <button data-view="overview">總覽</button><button data-view="plan">排程</button><button data-view="jobs">交接</button><button data-view="posts">崗位</button>
+      </div>
+      <button id="dueHint" hidden></button>
+      <div id="jobs" hidden></div>
       <p id="restNotice" role="alert"></p>
-      <div class="groups">
+      <div id="board" class="card" hidden></div>
+      <div id="postManager" class="card" hidden>
+        <button id="addPost" class="primary">＋ 新增崗位</button>
+        <div id="posts"></div>
+      </div>
+      <div id="planModes" class="pills" hidden><button data-mode="quick">快速配置</button><button data-mode="table">每日配置表</button><button data-mode="stages">配置階段</button></div>
+      <details id="templateHub" class="card" hidden><summary>建立配置、複製與範本</summary><div id="templateTools"></div></details>
+      <div id="stages" hidden></div>
+      <div id="restFilters">
+        <div id="shiftFilter" class="pills"><button data-shift="">全部</button><button data-shift="A">A 班</button><button data-shift="B">B 班</button></div>
+        <label id="leftOnly"><input type="checkbox" id="unfinished">只看未休完</label>
+      </div>
+      <select id="quickField" aria-label="快速配置欄位" hidden>
+        <option value="initial">初始崗位</option><option value="start">輪休時間</option>
+        <option value="cover">接替人員</option><option value="after">休後崗位</option>
+      </select>
+      <p id="restTip" class="helper"></p>
+      <button id="restStart" hidden></button>
+      <div class="groups" id="restLists">
         <section class="group A card"><h3><span>A班</span>10:00<strong id="restCountA"></strong></h3><div id="restA"></div></section>
         <section class="group B card"><h3><span>B班</span>13:00<strong id="restCountB"></strong></h3><div id="restB"></div></section>
       </div>
-      <section class="card">
+      <div id="planTable" tabindex="0" role="region" aria-label="每日配置表，可左右滑動" hidden></div>
+      <div id="excluded" class="pending"></div>
+      <section class="card" id="restOutput">
         <details><summary>預覽休息回報</summary><textarea id="restReport" aria-label="休息回報" readonly rows="10"></textarea></details>
         <button class="primary" id="copyRest"></button>
         <p id="restMessage" role="status"></p>
@@ -204,12 +242,13 @@ shifts 的鍵為不補零的日期字串，與 coveredDays 一一對應，不可
       </section>
       <section class="card">
         <h2>完整 App 資料備份</h2>
-        <p class="helper">包含所有組別、人員姓名、排班及今日操作。請妥善保存，勿公開分享。</p>
+        <p class="helper">包含所有組別、人員姓名、排班、崗位、歷日與未來配置、輪休、交接、階段和範本。請妥善保存，勿公開分享。</p>
         <button id="downloadFull">下載完整備份</button>
         <button id="openRestore">還原完整備份</button>
         <p id="backupStatus" role="status"></p>
       </section>
-      <small id="appVersion" class="helper">每日點名助手 V1.2.0</small>
+      <section class="card" id="storageInfo"></section>
+      <small id="appVersion" class="helper">每日點名助手 V1.3.0-rc.1</small>
     </div>
     </div>
   </main>
@@ -224,7 +263,7 @@ shifts 的鍵為不補零的日期字串，與 coveredDays 一一對應，不可
     <label class="fileButton">選擇備份檔案<input id="restoreFile" type="file" accept=".json,application/json"></label>
     <div id="restorePreview" hidden>
       <div id="backupSummary"></div>
-      <p class="replaceWarning">現有資料將全部替換，不會合併。建議先下載目前資料並確認已保存。</p>
+      <p class="replaceWarning">現有資料（含歷日配置）將全部替換，不會合併。建議先下載目前資料並確認已保存。</p>
       <button id="downloadBefore">先下載目前完整備份</button>
       <p id="preStatus" role="status"></p>
       <label class="acknowledge"><input id="replaceAck" type="checkbox">我了解現有資料會被替換</label>
@@ -232,20 +271,14 @@ shifts 的鍵為不補零的日期字串，與 coveredDays 一一對應，不可
     </div>
     <p id="restoreError" role="alert"></p>
   </dialog>
-  <dialog id="restImpact" aria-labelledby="impactTitle">
-    <h2 id="impactTitle">這項操作會影響今日休息</h2>
-    <p id="restAffected"></p>
-    <form method="dialog" class="choices">
-      <button value="keep" id="keepRest" class="primary"></button>
-      <button value="clear" id="clearRest" class="delete">清除受影響的休息紀錄並繼續</button>
-      <button value="cancel" autofocus>取消操作</button>
+  <dialog id="fieldDialog"></dialog>
+  <dialog id="postDialog" aria-labelledby="postTitle">
+    <form id="postForm">
+      <h2 id="postTitle">新增崗位</h2>
+      <input id="postName" aria-label="崗位名稱" placeholder="輸入崗位名稱" autocomplete="off" autofocus>
+      <p id="postError" role="alert"></p>
+      <div class="actions"><button type="button" id="postCancel">取消</button><button id="postSave" class="primary">確認</button></div>
     </form>
-  </dialog>
-  <dialog id="reopenRest" aria-label="重選接替人員">
-    <p id="reopenReason"></p>
-    <div id="newCover"></div>
-    <button id="reopenConfirm" class="primary">重選並取消完成</button>
-    <form method="dialog"><button>取消操作</button></form>
   </dialog>
   <dialog id="teamDialog" aria-labelledby="teamTitle">
     <h2 id="teamTitle">組別管理<button id="teamClose">返回</button></h2>

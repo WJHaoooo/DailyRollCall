@@ -42,9 +42,9 @@ function plannedShifts(data,group,date) {
 
 function advanceDay(data,date) {
   const shifts={};
-  for (const group of data.groups) Object.assign(shifts,plannedShifts(data,group,date));
+  for (const group of data.groups) Object.assign(shifts,liveShifts(data,group,date));
   data.day={date,report:date,shifts};
-  data.rests={};
+
   for (const key of Object.keys(data.future)) if (key<=date) delete data.future[key];
 }
 

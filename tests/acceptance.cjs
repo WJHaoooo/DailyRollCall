@@ -7,7 +7,7 @@ const { chromium } = require(process.argv[2] || 'playwright');
 const prefix = '/DailyRollCall/';
 const types = new Map([
   ['index.html', 'text/html'], ['app.js', 'text/javascript'],
-  ['backup.js','text/javascript'], ['adjustments.js','text/javascript'], ['rest.js','text/javascript'], ['groups.js','text/javascript'], ['schedules.js', 'text/javascript'], ['style.css', 'text/css'], ['icon.png', 'image/png']
+  ['backup.js','text/javascript'], ['adjustments.js','text/javascript'], ['field.js','text/javascript'], ['jobs.js','text/javascript'], ['field.css','text/css'], ['stages.js','text/javascript'], ['dates.js','text/javascript'], ['templates.js','text/javascript'], ['reports.js','text/javascript'], ['plans.js','text/javascript'], ['rest.js','text/javascript'], ['groups.js','text/javascript'], ['schedules.js', 'text/javascript'], ['style.css', 'text/css'], ['icon.png', 'image/png']
 ]);
 
 const server = http.createServer((req, res) => {
@@ -44,7 +44,7 @@ async function run(browser) {
   const click = selector => el(selector).click();
   const report = () => el('#preview').inputValue();
   const date = () => el('#date').inputValue();
-  const workspace = () => page.evaluate(()=>JSON.parse(localStorage.getItem('DailyRollCall.workspace.v2')));
+  const workspace = () => page.evaluate(()=>JSON.parse(localStorage.getItem('DailyRollCall.workspace.v3')));
   const readDay = async () => (await workspace()).day;
   const readPeople = async () => (await workspace()).groups[0].people;
   async function createGroup() {
@@ -86,10 +86,10 @@ async function run(browser) {
       }).map(node => node.outerHTML)), []);
   };
 
-  assert.deepEqual([...requests].sort(), [url, url+'app.js?v=1.2.0', url+'schedules.js?v=1.2.0', url+'groups.js?v=1.2.0', url+'rest.js?v=1.2.0', url+'adjustments.js?v=1.2.0', url+'backup.js?v=1.2.0', url+'icon.png?v=1.2.0', url+'style.css?v=1.2.0'].sort());
+  assert.deepEqual([...requests].sort(), [url, url+'app.js?v=1.3.0-rc.1', url+'schedules.js?v=1.3.0-rc.1', url+'groups.js?v=1.3.0-rc.1', url+'field.js?v=1.3.0-rc.1', url+'jobs.js?v=1.3.0-rc.1', url+'field.css?v=1.3.0-rc.1', url+'stages.js?v=1.3.0-rc.1', url+'dates.js?v=1.3.0-rc.1', url+'templates.js?v=1.3.0-rc.1', url+'reports.js?v=1.3.0-rc.1', url+'plans.js?v=1.3.0-rc.1', url+'rest.js?v=1.3.0-rc.1', url+'adjustments.js?v=1.3.0-rc.1', url+'backup.js?v=1.3.0-rc.1', url+'icon.png?v=1.3.0-rc.1', url+'style.css?v=1.3.0-rc.1'].sort());
   assert.ok(await page.evaluate(() => document.images[0].naturalWidth === 180 &&
     getComputedStyle(document.querySelector('.layout')).display === 'grid'));
-  assert.equal(await el('#appVersion').textContent(),'每日點名助手 V1.2.0');
+  assert.equal(await el('#appVersion').textContent(),'每日點名助手 V1.3.0-rc.1');
   pass('子路徑資源與無外部請求');
   assert.ok(await el('#welcome').isVisible());
   await createGroup();
@@ -229,7 +229,7 @@ async function run(browser) {
   }
 
   await page.evaluate(() => {
-    const key='DailyRollCall.workspace.v2';
+    const key='DailyRollCall.workspace.v3';
     const data=JSON.parse(localStorage.getItem(key));
     data.day = {};
     localStorage.setItem(key,JSON.stringify(data));
@@ -238,10 +238,10 @@ async function run(browser) {
   assert.ok(await el('#warning').isVisible());
   assert.equal(await schedule.count(),4);
   await shift(1,2);
-  await page.evaluate(() => localStorage.setItem('DailyRollCall.workspace.v2','{'));
+  await page.evaluate(() => localStorage.setItem('DailyRollCall.workspace.v3','{'));
   await page.reload();
   assert.ok(await el('#warning').isVisible());
-  await page.evaluate(() => localStorage.setItem('DailyRollCall.workspace.v2','[{"id":null}]'));
+  await page.evaluate(() => localStorage.setItem('DailyRollCall.workspace.v3','[{"id":null}]'));
   await page.reload();
   await createGroup();
   assert.ok(await el('#empty').isVisible());
@@ -277,6 +277,16 @@ async function main() {
     browser = await chromium.launch({ executablePath: process.argv[3] });
     console.log('Chromium',browser.version());
     const url='http://127.0.0.1:' + server.address().port + prefix;
+    if (process.argv.includes('--field-only')) {
+      await require('./field.cjs')(browser,url,pass);
+      console.log('Total',checks,'passed');
+      return;
+    }
+    if (process.argv.includes('--plans-only')) {
+      await require('./plans.cjs')(browser,url,pass);
+      console.log('Total',checks,'passed');
+      return;
+    }
     if (process.argv.includes('--cd-only')) {
       await require('./cd.cjs')(browser,url,pass);
       console.log('Total',checks,'passed');
@@ -290,6 +300,8 @@ async function main() {
         await require('./groups.cjs')(browser,'http://127.0.0.1:' + server.address().port + prefix,pass);
       }
       if (process.argv.includes('--cd')) await require('./cd.cjs')(browser,url,pass);
+      if (process.argv.includes('--plans')) await require('./plans.cjs')(browser,url,pass);
+      if (process.argv.includes('--field')) await require('./field.cjs')(browser,url,pass);
       console.log('Total',checks,'passed');
     }
   } finally {

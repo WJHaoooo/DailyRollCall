@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const {large} = require('./fixtures.cjs');
-const key = 'DailyRollCall.workspace.v2';
+const key = 'DailyRollCall.workspace.v3';
 const sample = {
   schemaVersion:2,year:2026,month:12,coveredDays:[15,16,17,18,31],
   employees:['甲','乙','丙','丁','戊','己','庚','辛','壬'].map((name,i)=>{
@@ -60,10 +60,10 @@ module.exports = async (browser,url,pass)=>{
   }
   const find=(selector,n)=>el(selector).filter({hasText:'範例'+n});
   const arrive=n=>find('#attendance label',n).click();
-  const row=n=>find('.restRow label',n).locator('..');
-  const choice=n=>row(n).locator('select');
+  const row=n=>find('.restRow .completion',n).locator('xpath=../..');
+  const choice=n=>row(n).locator('.coverChoice');
   const cover=(n,id)=>choice(n).selectOption(id);
-  const done=n=>row(n).locator('label').click();
+  const done=n=>row(n).locator('.completion').click();
   const shift=(n,value)=>find('#schedule .row',n).locator('input').nth(value).click();
   const confirm=()=>p.once('dialog',d=>d.accept());
   const at=async iso=>{await clock(iso);await p.evaluate(()=>window.dispatchEvent(new Event('focus')));};
@@ -76,15 +76,16 @@ module.exports = async (browser,url,pass)=>{
   const [a,b,c,d,e,f,g,h]=team.people.map(x=>x.id);
   const other=await group('展覽');
   const target=other.id;
-  const rest=async id=>(await data()).rests[id];
+  const rows=(s,gid=s.active)=>s.plans[s.day.date]?.[gid]?.rows ?? {};
+  const rest=async id=>rows(await data())[id]?.breaks[0];
   await tab('rest');
   assert.equal(await text('#restDone'),'0 / 0');
   assert.equal(await el('#restA .restRow').count(),3);
   assert.equal(await el('#restB .restRow').count(),3);
-  assert.ok(await choice('甲').isDisabled() && await row('丁').locator('input').isDisabled());
+  assert.ok(await choice('甲').isEnabled() && await row('丁').locator('input').isEnabled());
   assert.match(await text('#restA'),/範例甲.*尚未到班/);
   assert.equal(await text('#restLeft'),'0');
-  pass('休息只列今日 A、O、B，無到班為 0/0，未到者不可操作');
+  pass('休息只列今日 A、O、B，無到班為 0/0，未到者可補登');
   await tab('roll');
   for (const n of '甲乙丙丁戊') await arrive(n);
   await date('2026-12-15');
@@ -93,59 +94,58 @@ module.exports = async (browser,url,pass)=>{
   assert.equal(await text('#restDone'),'0 / 5');
   assert.equal(await text('#restAbsent'),'1');
   await done('甲');
-  assert.match(await row('甲').textContent(),/請先選/);
-  assert.equal(await rest(a),undefined);
+  assert.equal((await rest(a)).done,true);
+  assert.equal((await rest(a)).cover,null);
+  await done('甲');
   assert.equal(await choice('甲').inputValue(),'');
   await cover('甲','none');
-  assert.deepEqual(await rest(a),{group:team.id,done:false,cover:null});
+  assert.equal((await rest(a)).cover,'none');
+  assert.equal((await rest(a)).done,false);
   await done('甲');
   assert.equal(await text('#restLeft'),'4');
-  pass('查看他日仍操作今天，到班才可休息，未選與無明確區分');
+  pass('查看他日仍操作今天，可直接完成，未選與無明確區分');
   const values=await choice('丁').locator('option').evaluateAll(items=>items.map(n=>n.value));
-  assert.deepEqual(values,['','none',e,f]);
-  assert.ok(await choice('丁').locator('option').last().isDisabled());
+  assert.deepEqual(values,['','none',a,b,c,e,f,g,h]);
+  assert.ok(await choice('丁').locator('option').last().isEnabled());
   assert.match(await choice('丁').textContent(),/尚未到班/);
   await cover('丁','none');
-  assert.match(await choice('乙').textContent(),/範例丁 · 休息中/);
+  assert.ok(await choice('乙').locator('option[value="'+d+'"]').isEnabled());
   await done('丁');
   assert.equal(await text('#restCountB'),'1/2');
-  pass('禁止自己、A、O、跨組、未到班及正在休息者接替，B 可選無');
+  pass('排除自己與跨組，A、O、B、未到及未排班均可選，B 可選無');
   await done('甲');
   await cover('甲',d);
-  assert.ok(await choice('丁').isDisabled());
-  assert.ok(await row('丁').locator('input').isDisabled());
-  assert.match(await choice('乙').textContent(),/範例丁 · 接替中/);
-  const busy=await raw();
-  await choice('乙').evaluate((n,id)=>{n.value=id;n.dispatchEvent(new Event('change'));},d);
-  assert.equal(await raw(),busy);
+  assert.ok(await choice('丁').isEnabled());
+  assert.ok(await row('丁').locator('input').isEnabled());
+  await cover('乙',d);
+  assert.match(await row('乙').textContent(),/接替可能重疊/);
+  assert.equal((await rest(b)).cover,d);
+  await cover('乙','');
   await cover('甲',e);
-  assert.ok(await choice('戊').isDisabled() && await choice('丁').isEnabled());
+  assert.ok(await choice('戊').isEnabled() && await choice('丁').isEnabled());
   await cover('甲','');
-  assert.equal(await rest(a),undefined);
+  assert.equal((await rest(a)).cover,null);
   assert.ok(await choice('戊').isEnabled());
-  pass('鎖定雙向互斥，無效重複接替拒寫，更換與取消即解鎖');
+  pass('接替可重複且不阻擋，提示重疊，可更換和清空');
   await cover('甲',d);
   await done('甲');
   await cover('乙',d);
   assert.equal(await choice('甲').inputValue(),d);
   await done('甲');
-  assert.match(await text('#reopenReason'),/接替中/);
-  await click('#reopenRest form button');
-  assert.equal((await rest(a)).done,true);
-  await done('甲');
-  await el('#newCover select').selectOption(e);
-  await click('#reopenConfirm');
+  assert.match(await row('甲').textContent(),/接替可能重疊/);
+  assert.equal((await rest(a)).done,false);
+  await cover('甲',e);
   assert.equal((await rest(a)).cover,e);
   assert.equal((await rest(a)).done,false);
   await done('甲');
   await done('乙');
-  confirm(); await cover('甲',d);
+  await cover('甲',d);
   assert.ok(await choice('丁').isEnabled());
   await done('甲');
-  assert.ok(await choice('丁').isDisabled());
+  assert.ok(await choice('丁').isEnabled());
   await done('甲');
   assert.ok(await choice('丁').isEnabled());
-  pass('依序共用接替者，取消完成可重鎖、衝突取消或重選，修改完成紀錄不占用');
+  pass('共用接替者可取消、重選及更正已完成紀錄');
   await click('#copyRest');
   assert.equal(await p.evaluate(()=>window.lastCopy),
     '12/16 商售休息回報\n\nA班（2/3）\n✓ 範例甲－範例丁接替\n✓ 範例乙－範例丁接替\n✗ 範例丙－尚未休息\n\nB班（1/2）\n✓ 範例丁－無\n✗ 範例戊－尚未休息\n\n尚未到班\n範例己\n\n休息進度：3/5');
@@ -167,58 +167,53 @@ module.exports = async (browser,url,pass)=>{
   await p.reload();
   pass('儲存失敗保留原安排及畫面選擇');
   await click('#today');
-  const before=await raw();
   await arrive('丁');
-  assert.match(await text('#restAffected'),/範例丙/);
-  await shot('impact');
-  await click('#restImpact button[value=cancel]');
-  assert.equal(await raw(),before);
-  await arrive('丁');
-  await click('#keepRest');
+  assert.equal((await rest(c)).cover,d);
   await tab('rest');
-  assert.equal(await rest(c),undefined);
+  await shot('impact');
+  await tab('rest');
+  assert.equal((await rest(c)).done,false);
   assert.equal(await text('#restDone'),'2 / 4');
   assert.match(await row('丁').textContent(),/不計入/);
-  assert.match(await row('甲').textContent(),/僅保留/);
+  assert.match(await row('甲').textContent(),/接替者尚未到班/);
   await tab('roll');
   await arrive('甲');
-  await click('#clearRest');
-  assert.equal(await rest(a),undefined);
-  pass('取消點名可放棄、保留或清除，無效進行中安排解除，未到完成者不計入');
+  assert.equal((await rest(a)).done,true);
+  pass('取消點名保留安排與已完成，未到者不計入');
   await seed(saved);
   await click('#today');
   await click('#adjust');
   await shift('丁',1);
-  await click('#keepRest');
+
   await tab('rest');
-  assert.equal(await rest(c),undefined);
+  assert.equal((await rest(c)).cover,d);
   assert.equal(await text('#restCountA'),'3/4');
   assert.ok(await row('丁').locator('input').isChecked());
-  pass('調班後已完成跟隨新班，B 改 A 解除其他人的進行中接替');
+  pass('調班後已完成跟隨新班，B 改 A 保留接替');
   await seed(saved);
   await tab('admin'); await click('#manage');
   await peopleButton('丁','轉組');
   await click('#moveConfirm');
-  await click('#keepRest');
-  assert.equal((await rest(d)).group,target);
-  assert.equal((await rest(a)).former,'範例丁');
+  assert.equal(rows(await data(),target)[d],undefined);
+  assert.equal((await rest(d)).done,true);
+  assert.equal((await rest(a)).coverName,'範例丁');
   assert.equal((await rest(a)).cover,null);
-  assert.equal(await rest(c),undefined);
+  assert.equal((await rest(c)).coverName,'範例丁');
   await seed(saved);
   await tab('admin'); await click('#manage');
   confirm();await peopleButton('丁','刪除');
-  await click('#keepRest');
-  assert.equal(await rest(d),undefined);
-  assert.equal((await rest(b)).former,'範例丁');
-  assert.equal(await rest(c),undefined);
-  pass('轉組與移除解除進行中安排，已完成接替姓名可辨識且不殘留失效關聯');
+  assert.equal((await rest(d)).done,true);
+  assert.equal((await rest(b)).coverName,'範例丁');
+  assert.equal((await rest(c)).cover,null);
+  pass('轉組與移除保留原組紀錄及接替快照，不殘留跨組有效關聯');
   await seed(saved);
   await tab('rest');
   await at('2026-12-16T16:00:01Z');
-  assert.deepEqual((await data()).rests,{});
+  assert.deepEqual(rows(await data()),{});
+  assert.deepEqual((await data()).plans[saved.day.date],saved.plans[saved.day.date]);
   assert.equal(await text('#restAbsent'),'6');
   assert.equal(await text('#restDone'),'0 / 0');
-  pass('台灣跨日淘汰全部休息與鎖定，載入今日原始班表');
+  pass('台灣跨日保留前日配置，今日休息歸零，載入原始班表');
 
   await fresh();
   await ingest(sample);
@@ -255,7 +250,7 @@ module.exports = async (browser,url,pass)=>{
   assert.equal(await manual(dec,hh),'B');
   assert.deepEqual((await group('商售')).months['2026-12'],shop.months['2026-12']);
   assert.deepEqual((await data()).day.shifts,beforeToday);
-  assert.deepEqual((await data()).rests,{});
+  assert.deepEqual(rows(await data()),{});
   assert.match(await el('#preview').inputValue(),/範例甲1300/);
   assert.doesNotMatch(await el('#preview').inputValue(),/範例丁/);
   await click('#adjust');
@@ -360,7 +355,7 @@ module.exports = async (browser,url,pass)=>{
   assert.equal((await rest(aa)).done,true);
   await at('2026-12-31T16:00:01Z');
   assert.equal(await text('#countB'),'0 / 1');
-  assert.deepEqual((await data()).rests,{});
+  assert.deepEqual(rows(await data()),{});
   assert.deepEqual((await data()).future,{});
   pass('指定日自動套用，點名休息共同使用且重載不重置，跨月跨年生效');
   await fresh();
@@ -372,14 +367,15 @@ module.exports = async (browser,url,pass)=>{
   todayChange.employees[3].shifts[16]='休';
   const original=await raw();
   await preview(todayChange);
-  await click('#apply');
-  await click('#restImpact button[value=cancel]');
+  await click('#back');
   assert.equal(await raw(),original);
+  await preview(todayChange);
   await click('#apply');
-  await click('#keepRest');
-  assert.equal(await rest(aa),undefined);
+  assert.equal((await rest(aa)).cover,dd);
+  await tab('rest');
+  assert.match(await row('甲').textContent(),/接替者未排班/);
   assert.equal((await data()).day.shifts[dd],undefined);
-  pass('今日新版異動先提示接替影響，取消不寫入，確認後解除失效安排');
+  pass('今日新版異動預覽可取消，確認後保留未排班接替並提醒');
 
   async function download(selector) {
     const pending=p.waitForEvent('download');
@@ -415,12 +411,12 @@ module.exports = async (browser,url,pass)=>{
   const exportState=await data();
   const file=await download('#downloadFull');
   assert.equal(file.format,'DailyRollCall.backup');
-  assert.equal(file.backupVersion,1);
-  assert.equal(file.appVersion,'1.2.0');
+  assert.equal(file.backupVersion,3);
+  assert.equal(file.appVersion,'1.3.0-rc.1');
   assert.deepEqual(file.data,exportState);
   assert.equal(file.data.day.shifts[bb].shift,'B');
-  assert.equal(file.data.rests[cc].cover,dd);
-  assert.equal(file.data.rests[aa].done,true);
+  assert.equal(rows(file.data)[cc].breaks[0].cover,dd);
+  assert.equal(rows(file.data)[aa].breaks[0].done,true);
   assert.equal(file.data.groups[0].months['2026-12'].rows[aa][17],'O');
   assert.equal(file.data.future[dec][dd].shift,'');
   assert.ok(!JSON.stringify(file).includes('不應備份'));
@@ -440,7 +436,7 @@ module.exports = async (browser,url,pass)=>{
   assert.match(await text('#restoreError'),/JSON/);
   pass('完整備份與月班表不能混用，無效 JSON 拒絕');
   const corrupt=[
-    x=>x.format='other',x=>x.backupVersion=2,x=>x.data.revision=4,x=>x.createdAt='2026',
+    x=>x.format='other',x=>x.backupVersion=1,x=>x.data.revision=4,x=>x.createdAt='2026',
     x=>x.data.active='broken',x=>delete x.data.future,x=>x.data.unknown=1,
     x=>x.data.groups[1].id=shop.id,x=>x.data.groups[1].people[0].id=aa,
     x=>x.data.groups[0].months['2026-12'].days.push(32),
@@ -449,10 +445,11 @@ module.exports = async (browser,url,pass)=>{
     x=>x.data.day.shifts.bad={shift:'A',arrived:true},
     x=>x.data.future[dec][aa].group=expo.id,x=>x.data.future[dec][aa].shift='休',
     x=>x.data.future['2026-12-20']=x.data.future[dec],
-    x=>x.data.rests[cc].group=expo.id,x=>x.data.rests[cc].cover=cc,x=>x.data.rests[cc].cover=zz,
-    x=>x.data.rests[cc].cover=ff,x=>x.data.rests[cc].cover=aa,x=>x.data.rests[cc].cover='missing',
-    x=>x.data.rests[aa].done=false,x=>x.data.rests[dd]={group:shop.id,done:false,cover:null},
-    x=>x.data.day.shifts[cc].arrived=false,x=>x.data.rests[aa].cover='missing'
+    x=>x.data.plans[x.data.day.date].bad={},x=>rows(x.data)[cc].breaks[0].cover=cc,
+    x=>rows(x.data)[cc].breaks[0].cover=zz,x=>rows(x.data)[cc].breaks[0].minutes=5,
+    x=>rows(x.data)[cc].breaks[0].coverName='',x=>rows(x.data)[cc].breaks[0].cover='missing',
+    x=>rows(x.data)[aa].breaks[0].done=false,x=>rows(x.data)[dd]={},
+    x=>rows(x.data)[cc].breaks[0].start='24:60',x=>rows(x.data)[aa].breaks[0].cover='missing'
   ];
   for (const change of corrupt) {
     const invalid=clone(file);
@@ -460,7 +457,8 @@ module.exports = async (browser,url,pass)=>{
     await choose(invalid,false);
     assert.deepEqual(await data(),exportState);
   }
-  pass('26 種損壞或不支援的備份均拒絕，涵蓋日期、版本、重複 ID、跨組、無效班別及接替衝突');
+  assert.equal(corrupt.length,26);
+  pass('26 種異常備份拒絕，涵蓋日期、版本、重複 ID、跨組、班別及輪休欄位');
   await fresh();
   await choose(file);
   assert.equal(await raw(),null);
@@ -475,8 +473,9 @@ module.exports = async (browser,url,pass)=>{
   assert.deepEqual(await data(),exportState);
   await tab('rest');
   assert.equal(await text('#restDone'),'1 / 5');
-  assert.ok(await choice('丁').isDisabled());
-  pass('空白瀏覽器先預覽可取消，還原後重載保持今日點名、休息和有效接替鎖定');
+  assert.ok(await choice('丁').isEnabled());
+  assert.equal(await choice('丙').inputValue(),dd);
+  pass('空白瀏覽器先預覽可取消，還原後重載保持點名、休息及接替安排');
   await fresh();
   await ingest(extra);
   const existing=await data();
@@ -501,30 +500,33 @@ module.exports = async (browser,url,pass)=>{
   await el('#replaceAck').check();confirm();await click('#restoreApply');
   const older=await data();
   assert.deepEqual(older.groups,exportState.groups);
-  assert.deepEqual(older.rests,{});
+  assert.deepEqual(rows(older),{});
+  assert.deepEqual(older.plans,exportState.plans);
   assert.equal(older.future[dec],undefined);
   assert.equal(older.future['2027-01-01'][aa].shift,'B');
   assert.deepEqual(older.day.shifts[aa],{shift:'B',arrived:false});
   assert.equal(older.day.shifts[dd],undefined);
   assert.ok(Object.values(older.day.shifts).every(x=>!x.arrived));
-  pass('還原過期備份只保留長期資料及有效調班，依今天重建點名，不帶入休息鎖定');
+  pass('過期備份保留配置、長期資料及有效調班，重建今日進度');
   await fresh();
   const ab=clone(exportState);
-  delete ab.future;delete ab.rests;delete ab.revision;
+  ab.version=2;delete ab.templates;delete ab.future;delete ab.posts;delete ab.plans;delete ab.revision;
   ab.groups.reverse();
   ab.groups[0].color='#ab1212';
-  await seed(ab);
+  await p.evaluate(s=>localStorage.setItem('DailyRollCall.workspace.v2',JSON.stringify(s)),ab);
   await pageReload();
-  assert.deepEqual(await data(),ab);
+  assert.equal(await raw(),null);
+  assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('DailyRollCall.workspace.v2'))),ab);
   assert.equal(await text('#present'),'5');
   await quota();
   await arrive('甲');
-  assert.deepEqual(await data(),ab);
+  assert.equal(await raw(),null);
+  assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('DailyRollCall.workspace.v2'))),ab);
   await pageReload();
   await arrive('甲');
   const upgraded=await data();
   assert.deepEqual(upgraded.groups,ab.groups);
-  assert.equal(upgraded.revision,1);
+  assert.equal(upgraded.revision,2);
   assert.equal(upgraded.day.shifts[bb].shift,'B');
   assert.deepEqual(upgraded.day.shifts[dd],ab.day.shifts[dd]);
   await pageReload();assert.deepEqual(await data(),upgraded);
@@ -542,24 +544,22 @@ module.exports = async (browser,url,pass)=>{
   await click('#pauseUpgrade');assert.equal(await raw(),null);
   await click('#resumeUpgrade');await fill('#legacyName','商售');await click('#upgradeForm .primary');
   const migrated=await data();
-  assert.equal(migrated.revision,1);
+  assert.equal(migrated.revision,2);
   assert.deepEqual(migrated.groups[0].people,one.people);
   assert.deepEqual(migrated.groups[0].months,one.months);
   assert.deepEqual(migrated.day,todayOps);
-  assert.deepEqual(migrated.future,{});assert.deepEqual(migrated.rests,{});
+  assert.deepEqual(migrated.future,{});assert.deepEqual(migrated.plans,{});
   await pageReload();assert.deepEqual(await data(),migrated);
   pass('V1.1 直接升級完整版本，取消、同日手調、到班、ID 及多月資料驗證');
 
   await fresh();
   await seed(exportState);
   await click('#adjust');await shift('丙',2);
-  assert.match(await text('#restAffected'),/安排仍有效/);
-  await click('#keepRest');
+  assert.equal(rows(await data())[cc].shift,'B');
   assert.equal((await rest(cc)).cover,dd);
   confirm();await click('#restore');
-  await click('#keepRest');
-  assert.equal(await rest(cc),undefined);
-  assert.equal((await rest(aa)).retained,true);
+  assert.equal((await rest(cc)).cover,dd);
+  assert.equal((await rest(aa)).done,true);
   await tab('rest');
   assert.equal(await text('#restDone'),'0 / 0');
   await tab('admin');
@@ -568,25 +568,25 @@ module.exports = async (browser,url,pass)=>{
   await restore(historical);
   await tab('roll');
   await arrive('甲');await arrive('丁');
-  assert.equal((await rest(aa)).retained,undefined);
+  assert.equal((await rest(aa)).done,true);
   await tab('rest');
   assert.equal(await text('#restDone'),'1 / 2');
   await tab('roll');await click('#adjust');
-  confirm();await click('#reset');await click('#keepRest');
+  confirm();await click('#reset');
   await tab('rest');
   assert.match(await text('#excluded'),/範例甲/);
   assert.equal(await text('#restDone'),'0 / 0');
-  pass('仍有效的安排可保留，恢復與重置不計失效紀錄，保留標記可備份及重新取得資格');
+  pass('調班、恢復與重置保留配置，備份後重新到班才計入');
   await fresh();
   await seed(exportState);
   await tab('rest');
-  assert.equal(await choice('甲').evaluate(n=>n.selectedOptions[0].text),'範例丁');
+  assert.match(await choice('甲').evaluate(n=>n.selectedOptions[0].text),/^範例丁/);
   const forged=clone(file);
-  forged.data.rests[aa].cover=ff;
+  rows(forged.data)[aa].breaks[0].cover=zz;
   await choose(forged,false);
   assert.deepEqual(await data(),exportState);
   await click('#cancelRestore');
-  pass('已完成選單保留原姓名，拒絕偽造的未到班接替關聯');
+  pass('已完成選單保留姓名，拒絕偽造跨組接替');
   await fresh('2026-12-17T03:00:00Z');
   await restore(file);
   await tab('roll');
@@ -665,13 +665,14 @@ module.exports = async (browser,url,pass)=>{
     assert.equal(await el('#tabs').evaluate(n=>getComputedStyle(n).paddingBottom),'34px');
     assert.equal(await el('#tabs').evaluate(n=>getComputedStyle(n).position),'fixed');
     assert.equal(await el('.restRow').count(),40);
-    const chooser=el('#restA select').first();
+    const chooser=el('#restA .coverChoice').first();
     await reachable(chooser);
     assert.match(await chooser.textContent(),/尚未到班/);
     await chooser.selectOption(firstB);
-    assert.match(await el('#restA select').nth(1).textContent(),/接替中/);
-    await reachable(el('#restA label').first());
-    await el('#restA label').first().tap();
+    await el('#restA .coverChoice').nth(1).selectOption(firstB);
+    assert.match(await text('#restA'),/接替可能重疊/);
+    await reachable(el('#restA .completion').first());
+    await el('#restA .completion').first().tap();
     assert.equal(await text('#restDone'),'1 / 39');
     assert.equal((await rest(firstA)).cover,firstB);
     await el('#restA select').nth(1).selectOption(firstB);
@@ -680,8 +681,8 @@ module.exports = async (browser,url,pass)=>{
     await shot('rest-'+width);
     await reachable(el('#restB select').last());
     await el('#restB select').last().selectOption('none');
-    await reachable(el('#restB label').last());
-    await el('#restB label').last().tap();
+    await reachable(el('#restB .completion').last());
+    await el('#restB .completion').last().tap();
     assert.equal(await text('#restDone'),'2 / 39');
     await reachable(el('#copyRest'));
     await click('#copyRest');

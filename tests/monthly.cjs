@@ -28,7 +28,7 @@ module.exports = async function run(browser,url,pass) {
   const text = s => el(s).textContent();
   const snapshot = () => page.evaluate(()=>({...localStorage}));
   const get = async key => JSON.parse((await snapshot())[key]);
-  const workspaceKey = 'DailyRollCall.workspace.v2';
+  const workspaceKey = 'DailyRollCall.workspace.v3';
   const workspace = () => get(workspaceKey);
   const day = async () => (await workspace()).day;
   const roster = async () => (await workspace()).groups[0].people;

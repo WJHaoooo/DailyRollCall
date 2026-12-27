@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const sample = require('./fixtures.cjs');
-const key = 'DailyRollCall.workspace.v2';
+const key = 'DailyRollCall.workspace.v3';
 
 module.exports = async function groups(browser,url,pass) {
   let context, page;

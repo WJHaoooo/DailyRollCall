@@ -354,19 +354,88 @@ input[type=color] { width: 70px; padding: 3px; background: white; cursor: pointe
 #rest .group { background: white }
 #rest .group h3 { margin-bottom: 6px }
 #restNotice:not(:empty) { color: #963b23; margin-top: 8px }
-.restRow { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); gap: 0 8px; padding: 8px 0 }
-.restRow + .restRow { border-top: 1px solid var(--line) }
-.restRow label { display: flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 600; cursor: pointer }
-.restRow input { flex: none; margin: 0; width: 22px; height: 22px; accent-color: var(--green) }
-.restRow :checked + span { color: var(--green) }
-.restRow select { margin: 0; padding-inline: 5px }
-.restRow small { grid-column: 1 / -1; color: var(--muted) }
-.restRow small:not(:empty) { margin-top: 4px }
+#restProgress { display:block; height:8px; width:100%; margin-top:12px; accent-color:var(--green); border:0; border-radius:8px; overflow:hidden }
+#restProgress::-webkit-progress-bar { background:#e7efec }
+#restProgress::-webkit-progress-value { background:var(--green); border-radius:8px }
+#restHeading { font-size:20px }
+.restHeader { padding-block:12px }
+.pills,.postActions { display:flex; gap:4px }
+.pills { margin-top:12px; padding:3px; background:#e6eeeb; border-radius:14px }
+.pills button,.postActions button { padding-inline:5px; flex:1 }
+.pills button { color:var(--muted); background:transparent; border:0 }
+.pills [aria-pressed=true] { background:white; color:var(--green); box-shadow:0 2px 4px #18362b12 }
+#restViews [aria-pressed=true] { background:var(--green); color:white }
+#restFilters,.restName,.completion,#leftOnly,.postItem { display:flex; gap:8px; align-items:center }
+#restFilters { margin-top:10px }
+#shiftFilter { flex:1; margin:0 }
+#shiftFilter button { font-size:14px; padding-inline:2px }
+#leftOnly,.completion { min-height:44px; cursor:pointer }
+#leftOnly { font-size:14px; gap:5px }
+#rest input[type=checkbox] { width:23px; height:23px; accent-color:var(--green); margin:0; flex:none }
+#leftOnly input[type=checkbox] { width:19px; height:19px }
+#restLists { margin-top:10px }
+#restLists:has(> [hidden]) { grid-template-columns:minmax(0,1fr) }
+.restRow,.quickRow { padding-block:10px; scroll-margin-top:8px }
+.restRow + .restRow,.quickRow + .quickRow { border-top:1px solid var(--line) }
+.restName > :first-child { flex:1; min-width:0 }
+.completion { font-weight:650; font-size:17px }
+.completion :checked + span,.multiCount { color:var(--green) }
+.shiftTag { background:#eef3f5; border-radius:7px; padding:3px 7px; font-weight:600 }
+.restName button { color:var(--green); padding-inline:10px; background:#f3f9f7; border-color:transparent }
+.restRow small,.quickRow small,#planTable small { display:block; font-size:14px }
+.initialPost { margin-top:4px; font-weight:600 }
+.planNote { white-space:pre-wrap; color:var(--muted); font-size:15px }
+.breakInfo,.planEditor,.breakEdit,.planField,#postForm { display:grid; grid-template-columns:minmax(0,1fr); gap:6px }
+.breakInfo { margin-top:6px; color:var(--muted); font-size:15px }
+.breakInfo + .breakInfo,.breakEdit { padding-top:8px; border-top:1px dashed #bdcfc9 }
+.breakInfo .planField { grid-template-columns:auto minmax(0,1fr); align-items:center }
+.planField > span { font-size:14px; color:var(--muted); font-weight:600 }
+.planEditor,.breakEdit,#postForm { gap:12px; margin-top:8px }
+#rest select,#postName,.timeField input { height:46px; width:100%; min-width:0; max-width:100%; margin:0; font-size:16px; text-overflow:ellipsis }
+#postName,.timeField input { border:1px solid #afc6c0; background:white; padding:7px; border-radius:10px }
+.planEditor textarea { margin:0; min-height:66px; font-size:16px }
+#rest select { padding-inline:7px }
+#rest .pending { margin-top:5px; font-size:14px; color:#904313 }
+.timeField { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px }
+.timeField button { padding-inline:6px }
+.timeField small,.quickRow > small { grid-column:1/-1 }
+.quickRow { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:6px; align-items:center }
+.quickRow small { font-weight:400 }
+#rest #quickField,#postManager,#restStart { margin-top:12px }
+#addPost { width:100% }
+.postItem { flex-wrap:wrap; padding-block:12px; border-bottom:1px solid var(--line) }
+.postItem b { flex:1 }
+.postItem small { color:var(--green) }
+.postActions { width:100% }
+#postError { color:#903924 }
+#postForm .actions { justify-content:flex-end }
+#posts .helper { padding-top:10px }
+#planTable { margin-top:12px; width:100%; max-width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:14px; background:white }
+#planTable table { table-layout:fixed; width:650px; border-spacing:0; text-align:left; font-size:15px }
+#planTable td,#planTable th { padding:12px 8px; border-bottom:1px solid var(--line); vertical-align:top }
+#planTable th:first-child { position:sticky; left:0; width:106px; background:#f0f7f4; border-right:1px solid var(--line) }
+#planTable thead th { color:var(--green); background:#e5f3ee }
+#planTable small { color:var(--muted); font-weight:400 }
+#excluded:not(:empty) { margin-block:12px }
+#excluded details { padding:8px; background:#fff5e7; border-radius:12px }
+@media (max-width:360px) {
+  #restFilters { gap:5px }
+  .quickRow { grid-template-columns:minmax(0,1fr) }
+  #leftOnly { font-size:13px }
+}
 #copyRest { width: 100%; min-height: 50px; overflow-wrap: anywhere }
 #rest summary { min-height: 44px; color: var(--green); cursor: pointer; padding-block: 8px }
-#restImpact, #reopenRest { overflow-wrap: anywhere }
-#restAffected { white-space: pre-line; overflow-y: auto }
-.choices { display: grid; gap: 8px }
+.breakHint:empty { display:none }
+@media (max-height:680px) and (max-width:480px) {
+  .restHeader { padding:6px 10px }
+  #restHeading { display:inline; font-size:15px }
+  #restDate { display:inline; font-size:13px }
+  #rest dl { margin-top:4px; padding-top:4px }
+  #restProgress { margin-top:4px; height:5px }
+  #restViews,#restFilters,#restLists { margin-top:6px }
+  #restLists .group { padding-block:6px }
+  .restRow { padding-top:4px }
+}
 @media (max-width: 650px) { #rest .groups { grid-template-columns: 1fr } }
 
 #schedule .row > span small { display: block; font-size: 13px; font-weight: 500 }
